@@ -441,28 +441,28 @@ func _test_visual_polish_and_animation() -> void:
 	_expect(sheets_ok, "Spritesheets animados 4-direcoes (Kaelen/inimigos) e VFX carregam")
 
 	var p_pk: PackedScene = load("res://src/entities/player/player.tscn") as PackedScene
+	GameManager.selected_style_id = "guerreiro_midreth"
 	var p: Player = p_pk.instantiate() as Player
 	var anim_ok: bool = false
 	if p != null:
 		add_child(p)
 		var has_shadow: bool = p.get_node_or_null("GroundShadow") != null
 		p.facing_dir = Vector2.RIGHT
-		p.update_sprite_pose(&"walk", 0.02)
-		var f_step1: int = p.sprite.frame
 		p.update_sprite_pose(&"walk", 0.15)
-		var f_step2: int = p.sprite.frame
-		p.update_sprite_pose(&"dash", 0.0)
-		var f_dash: int = p.sprite.frame
+		var faces_right_flipped: bool = p.sprite.flip_h
+		p.facing_dir = Vector2.LEFT
+		p.update_sprite_pose(&"walk", 0.30)
+		var faces_left_unflipped: bool = not p.sprite.flip_h
 		anim_ok = (
 			has_shadow
-			and p.sprite.hframes == 10
-			and p.sprite.vframes == 1
-			and f_step1 != f_step2
-			and f_dash == 8
+			and p.sprite.offset.y < -18.0
+			and faces_right_flipped
+			and faces_left_unflipped
 		)
 		remove_child(p)
 		p.free()
-	_expect(anim_ok, "Player anima 4 direcoes com GroundShadow separado sem flutuar")
+	GameManager.selected_style_id = "espadachim_arcano"
+	_expect(anim_ok, "Player usa pivot nos pes com GroundShadow e Guerreiro sem moonwalk")
 
 
 func _inc_counter(arr: Array[int]) -> void:

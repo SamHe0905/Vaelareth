@@ -32,11 +32,8 @@ const STYLE_MAP: Dictionary[String, BattleStyleData] = {
 const MAX_ENERGY: float = 100.0
 const BM3_DURATION: float = 12.0
 const COMBO_DECAY: float = 2.6
-const BASE_SPRITE_Y: float = -20.0
-const SHEET_COLS: int = 10
-const SHEET_ROWS: int = 1
-const FRAME_W: int = 40
-const FRAME_H: int = 46
+const BASE_SPRITE_OFFSET_Y: float = -23.0
+const WALK_STEP_FREQ: float = 10.5
 
 var style_data: BattleStyleData
 var facing_dir: Vector2 = Vector2.DOWN
@@ -60,6 +57,9 @@ var _orbit_angle: float = 0.0
 var _bm3_regen_accum: float = 0.0
 var _visual_scale: Vector2 = Vector2.ONE
 var _target_scale: Vector2 = Vector2.ONE
+var _visual_rot: float = 0.0
+var _target_rot: float = 0.0
+var _default_faces_left: bool = false
 var _last_walk_step: int = -1
 var _iframes_blink_t: float = 0.0
 
@@ -81,11 +81,14 @@ func _ready() -> void:
 	EventBus.weapon_upgraded.connect(_on_weapon_upgraded)
 
 	_build_ground_shadow()
+	_default_faces_left = (GameManager.selected_style_id == "guerreiro_midreth")
 	sprite.texture = _resolve_style_sheet(GameManager.selected_style_id)
-	sprite.hframes = SHEET_COLS
-	sprite.vframes = SHEET_ROWS
+	sprite.hframes = 1
+	sprite.vframes = 1
 	sprite.frame = 0
-	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
+	sprite.position = Vector2.ZERO
+	sprite.offset = Vector2(0.0, BASE_SPRITE_OFFSET_Y)
+	sprite.flip_h = _default_faces_left
 	_setup_flash_material()
 	_build_bm3_runes()
 
@@ -113,10 +116,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# Smooth frame-rate-independent spring squash & stretch recovery
+	# Smooth frame-rate-independent spring squash & stretch + bottom-pivoted lean
 	var spring_t: float = 1.0 - exp(-22.0 * delta)
 	_visual_scale = _visual_scale.lerp(_target_scale, spring_t)
+	_visual_rot = lerpf(_visual_rot, _target_rot, 1.0 - exp(-20.0 * delta))
 	sprite.scale = _visual_scale
+	sprite.rotation = _visual_rot
 
 	# Smooth invulnerability visual shimmer (no harsh flickering)
 	var is_invuln: bool = (
@@ -267,51 +272,61 @@ func try_activate_bm3() -> void:
 
 
 func update_sprite_pose(mode: StringName, phase: float) -> void:
-	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
-	sprite.rotation = 0.0
-	_target_scale = Vector2.ONE
 	if absf(facing_dir.x) > 0.15:
-		sprite.flip_h = facing_dir.x < 0.0
+		var moving_left: bool = facing_dir.x < 0.0
+		sprite.flip_h = (not moving_left) if _default_faces_left else moving_left
+	var dir_sign: float = -1.0 if facing_dir.x < -0.1 else 1.0
+	_target_scale = Vector2.ONE
+	_target_rot = 0.0
 
 	if mode == &"idle":
 		_last_walk_step = -1
-		sprite.frame = int(floorf(phase * 2.4)) % 2
+		var breath: float = sin(phase * 3.0) * 0.025
+		_target_scale = Vector2(1.0 - breath * 0.45, 1.0 + breath)
+		sprite.position = Vector2.ZERO
 		_set_shadow_scale(1.0)
 	elif mode == &"walk":
-		var cycle_idx: int = int(floorf(phase * 9.5)) % 4
-		sprite.frame = 2 + cycle_idx
-		var is_contact: bool = (cycle_idx == 0 or cycle_idx == 2)
-		_set_shadow_scale(1.04 if is_contact else 0.94)
-		if is_contact and cycle_idx != _last_walk_step:
-			_last_walk_step = cycle_idx
+		var s: float = sin(phase * WALK_STEP_FREQ)
+		var lift: float = absf(s)
+		sprite.position = Vector2(0.0, -lift * 2.2)
+		var forward_lean: float = clampf(facing_dir.x, -1.0, 1.0) * 0.065
+		_target_rot = forward_lean + s * 0.055
+		_set_shadow_scale(1.04 - lift * 0.14)
+		var step_idx: int = int(floorf((phase * WALK_STEP_FREQ) / PI))
+		if step_idx != _last_walk_step:
+			_last_walk_step = step_idx
+			apply_squash(1.07, 0.93)
 			emit_footstep_dust(0.75)
-		elif not is_contact:
-			_last_walk_step = -1
 	elif mode == &"attack_windup":
-		sprite.frame = 6
-		_target_scale = Vector2(1.08, 0.92)
-		_set_shadow_scale(1.05)
+		sprite.position = Vector2.ZERO
+		_target_rot = -dir_sign * 0.18
+		_target_scale = Vector2(1.10, 0.90)
+		_set_shadow_scale(1.06)
 	elif mode == &"attack":
-		sprite.frame = 7
-		_target_scale = Vector2(0.94, 1.08)
+		sprite.position = Vector2(0.0, -1.0)
+		_target_rot = dir_sign * 0.22
+		_target_scale = Vector2(0.92, 1.10)
 		_set_shadow_scale(1.08)
 	elif mode == &"attack_follow":
-		sprite.frame = 7
+		sprite.position = Vector2.ZERO
+		_target_rot = dir_sign * 0.06
 		_target_scale = Vector2.ONE
 		_set_shadow_scale(1.02)
 	elif mode == &"dash":
-		sprite.frame = 8
-		_target_scale = Vector2(1.14, 0.88)
-		_set_shadow_scale(0.90)
+		sprite.position = Vector2(0.0, -2.0)
+		_target_rot = dir_sign * 0.26
+		_target_scale = Vector2(1.16, 0.86)
+		_set_shadow_scale(0.88)
 	elif mode == &"hurt":
-		sprite.frame = 9
-		_target_scale = Vector2(1.12, 0.88)
+		sprite.position = Vector2.ZERO
+		_target_rot = -dir_sign * 0.22
+		_target_scale = Vector2(1.14, 0.86)
 		_set_shadow_scale(1.04)
 	elif mode == &"dead":
-		sprite.frame = 9
-		sprite.rotation = -0.35 if sprite.flip_h else 0.35
-		_target_scale = Vector2(1.08, 0.86)
-		_set_shadow_scale(1.12)
+		sprite.position = Vector2.ZERO
+		_target_rot = -1.15 if sprite.flip_h else 1.15
+		_target_scale = Vector2(1.06, 0.92)
+		_set_shadow_scale(1.14)
 
 
 func perform_slash_vfx(step: int) -> void:
@@ -376,16 +391,12 @@ func play_dash_sfx() -> void:
 func spawn_dash_ghost() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var col_idx: int = sprite.frame % SHEET_COLS
-	var row_idx: int = sprite.frame / SHEET_COLS
-	var rect: Rect2 = Rect2(
-		float(col_idx * FRAME_W), float(row_idx * FRAME_H), float(FRAME_W), float(FRAME_H)
-	)
 	var tint: Color = (
 		style_data.bm3_color if bm3_active else style_data.accent_color
 	) if style_data != null else Color(0.35, 0.88, 1.0, 1.0)
+	var ghost_pos: Vector2 = sprite.global_position + Vector2(0.0, BASE_SPRITE_OFFSET_Y)
 	EventBus.dash_ghost_requested.emit(
-		sprite.texture, rect, sprite.global_position, sprite.flip_h, tint
+		sprite.texture, Rect2(), ghost_pos, sprite.flip_h, tint
 	)
 
 

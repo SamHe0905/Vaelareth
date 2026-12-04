@@ -16,7 +16,7 @@ const ANIM_MAP: Dictionary = {
 	"ash_warden_sprite.png": "res://src/assets/sprites/ash_warden_anim.png",
 }
 
-const BASE_SPRITE_Y: float = -20.0
+const BASE_SPRITE_OFFSET_Y: float = -22.0
 
 @export var aggro_radius: float = 126.0
 @export var patrol_radius: float = 42.0
@@ -40,7 +40,9 @@ var _hp_bg: ColorRect
 var _hp_fill: ColorRect
 var _visual_scale: Vector2 = Vector2.ONE
 var _target_scale: Vector2 = Vector2.ONE
-var _is_animated_sheet: bool = true
+var _visual_rot: float = 0.0
+var _target_rot: float = 0.0
+var _is_floating_enemy: bool = true
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var health_component: HealthComponent = $HealthComponent
@@ -61,10 +63,11 @@ func _ready() -> void:
 	_build_ground_shadow()
 	var resolved_tex: Texture2D = _resolve_anim_texture(custom_texture)
 	sprite.texture = resolved_tex
-	sprite.hframes = 4 if _is_animated_sheet else 1
+	sprite.hframes = 1
 	sprite.vframes = 1
 	sprite.frame = 0
-	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
+	sprite.position = Vector2.ZERO
+	sprite.offset = Vector2(0.0, BASE_SPRITE_OFFSET_Y)
 	sprite.modulate = custom_tint
 	_setup_flash_material()
 	_build_mini_hp_bar()
@@ -87,7 +90,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	var spring_t: float = 1.0 - exp(-18.0 * delta)
 	_visual_scale = _visual_scale.lerp(_target_scale, spring_t)
+	_visual_rot = lerpf(_visual_rot, _target_rot, spring_t)
 	sprite.scale = _visual_scale
+	sprite.rotation = _visual_rot
 
 
 func get_move_speed() -> float:
@@ -112,31 +117,37 @@ func apply_squash(sx: float, sy: float) -> void:
 func set_anim_pose(mode: StringName, delta: float, close_to_player: bool = false) -> void:
 	anim_timer += delta
 	_target_scale = Vector2.ONE
-	sprite.rotation = 0.0
+	_target_rot = 0.0
 	if mode == &"hurt":
-		if _is_animated_sheet:
-			sprite.frame = 3
-		sprite.position.y = BASE_SPRITE_Y
-		_target_scale = Vector2(1.14, 0.86)
+		sprite.position = Vector2.ZERO
+		_target_rot = -0.18 if not sprite.flip_h else 0.18
+		_target_scale = Vector2(1.16, 0.84)
 		return
 	if mode == &"dead":
-		if _is_animated_sheet:
-			sprite.frame = 3
 		_target_scale = Vector2(1.26, 0.55)
 		return
 
 	var chasing: bool = (mode == &"chase")
-	var freq: float = 6.2 if chasing else 3.6
-	if _is_animated_sheet:
+	var freq: float = 7.2 if chasing else 4.0
+	if _is_floating_enemy:
+		var hover: float = sin(anim_timer * freq)
+		sprite.position = Vector2(0.0, -3.5 + hover * 2.2)
+		_target_rot = (0.08 if not sprite.flip_h else -0.08) if chasing else hover * 0.03
 		if chasing and close_to_player:
-			sprite.frame = 2
 			_target_scale = Vector2(0.92, 1.08)
-		else:
-			sprite.frame = int(floorf(anim_timer * freq)) % 2
-	sprite.position.y = BASE_SPRITE_Y + sin(anim_timer * freq) * (1.2 if chasing else 0.8)
-	if _shadow_sprite != null:
-		var sh_s: float = 1.02 - sin(anim_timer * freq) * 0.05
-		_shadow_sprite.scale = Vector2(sh_s, sh_s)
+		if _shadow_sprite != null:
+			var sh_s: float = 0.96 - hover * 0.08
+			_shadow_sprite.scale = Vector2(sh_s, sh_s)
+	else:
+		var s: float = sin(anim_timer * freq)
+		var lift: float = absf(s)
+		sprite.position = Vector2(0.0, -lift * (1.8 if chasing else 1.1))
+		_target_rot = s * (0.065 if chasing else 0.04)
+		if chasing and close_to_player:
+			_target_scale = Vector2(0.94, 1.08)
+		if _shadow_sprite != null:
+			var sh_s: float = 1.04 - lift * 0.10
+			_shadow_sprite.scale = Vector2(sh_s, sh_s)
 
 
 func update_hover(delta: float, chasing: bool) -> void:
@@ -162,17 +173,17 @@ func spawn_loot() -> void:
 
 
 func _resolve_anim_texture(tex: Texture2D) -> Texture2D:
-	_is_animated_sheet = true
 	if tex == null:
+		_is_floating_enemy = true
 		return TEX_DEFAULT
 	var base: String = tex.resource_path.get_file()
+	_is_floating_enemy = (base == "frost_wraith_sprite.png" or base == "spore_wraith_sprite.png")
 	if ANIM_MAP.has(base):
 		var anim_path: String = str(ANIM_MAP[base])
 		if ResourceLoader.exists(anim_path):
 			var loaded: Texture2D = load(anim_path) as Texture2D
 			if loaded != null:
 				return loaded
-	_is_animated_sheet = false
 	return tex
 
 
