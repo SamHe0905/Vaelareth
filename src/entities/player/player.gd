@@ -32,9 +32,9 @@ const STYLE_MAP: Dictionary[String, BattleStyleData] = {
 const MAX_ENERGY: float = 100.0
 const BM3_DURATION: float = 12.0
 const COMBO_DECAY: float = 2.6
-const BASE_SPRITE_Y: float = -21.0
-const SHEET_COLS: int = 6
-const SHEET_ROWS: int = 4
+const BASE_SPRITE_Y: float = -20.0
+const SHEET_COLS: int = 10
+const SHEET_ROWS: int = 1
 const FRAME_W: int = 40
 const FRAME_H: int = 46
 
@@ -267,22 +267,19 @@ func try_activate_bm3() -> void:
 
 
 func update_sprite_pose(mode: StringName, phase: float) -> void:
-	var dir_row: int = _resolve_dir_row()
 	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
 	sprite.rotation = 0.0
 	_target_scale = Vector2.ONE
+	if absf(facing_dir.x) > 0.15:
+		sprite.flip_h = facing_dir.x < 0.0
 
 	if mode == &"idle":
 		_last_walk_step = -1
-		var col: int = int(floorf(phase * 2.2)) % 2
-		sprite.frame = dir_row * SHEET_COLS + col
-		sprite.flip_h = (dir_row == 1 and facing_dir.x < 0.0)
+		sprite.frame = int(floorf(phase * 2.4)) % 2
 		_set_shadow_scale(1.0)
 	elif mode == &"walk":
-		var cycle_idx: int = int(floorf(phase * 9.0)) % 4
-		var col: int = 2 + cycle_idx
-		sprite.frame = dir_row * SHEET_COLS + col
-		sprite.flip_h = (dir_row == 1 and facing_dir.x < 0.0)
+		var cycle_idx: int = int(floorf(phase * 9.5)) % 4
+		sprite.frame = 2 + cycle_idx
 		var is_contact: bool = (cycle_idx == 0 or cycle_idx == 2)
 		_set_shadow_scale(1.04 if is_contact else 0.94)
 		if is_contact and cycle_idx != _last_walk_step:
@@ -291,34 +288,29 @@ func update_sprite_pose(mode: StringName, phase: float) -> void:
 		elif not is_contact:
 			_last_walk_step = -1
 	elif mode == &"attack_windup":
-		sprite.frame = 3 * SHEET_COLS + 0
-		sprite.flip_h = facing_dir.x < -0.1
-		_target_scale = Vector2(1.10, 0.90)
-		_set_shadow_scale(1.06)
+		sprite.frame = 6
+		_target_scale = Vector2(1.08, 0.92)
+		_set_shadow_scale(1.05)
 	elif mode == &"attack":
-		sprite.frame = 3 * SHEET_COLS + 1
-		sprite.flip_h = facing_dir.x < -0.1
-		_target_scale = Vector2(0.92, 1.10)
+		sprite.frame = 7
+		_target_scale = Vector2(0.94, 1.08)
 		_set_shadow_scale(1.08)
 	elif mode == &"attack_follow":
-		sprite.frame = 3 * SHEET_COLS + 2
-		sprite.flip_h = facing_dir.x < -0.1
+		sprite.frame = 7
 		_target_scale = Vector2.ONE
 		_set_shadow_scale(1.02)
 	elif mode == &"dash":
-		sprite.frame = 3 * SHEET_COLS + 3
-		sprite.flip_h = facing_dir.x < -0.1
-		_target_scale = Vector2(1.16, 0.86)
+		sprite.frame = 8
+		_target_scale = Vector2(1.14, 0.88)
 		_set_shadow_scale(0.90)
 	elif mode == &"hurt":
-		sprite.frame = 3 * SHEET_COLS + 4
-		sprite.flip_h = facing_dir.x < -0.1
+		sprite.frame = 9
 		_target_scale = Vector2(1.12, 0.88)
 		_set_shadow_scale(1.04)
 	elif mode == &"dead":
-		sprite.frame = 3 * SHEET_COLS + 5
-		sprite.flip_h = facing_dir.x < -0.1
-		_target_scale = Vector2(1.06, 0.92)
+		sprite.frame = 9
+		sprite.rotation = -0.35 if sprite.flip_h else 0.35
+		_target_scale = Vector2(1.08, 0.86)
 		_set_shadow_scale(1.12)
 
 
@@ -395,14 +387,6 @@ func spawn_dash_ghost() -> void:
 	EventBus.dash_ghost_requested.emit(
 		sprite.texture, rect, sprite.global_position, sprite.flip_h, tint
 	)
-
-
-func _resolve_dir_row() -> int:
-	if absf(facing_dir.y) > absf(facing_dir.x) * 1.15:
-		return 2 if facing_dir.y < 0.0 else 0
-	if absf(facing_dir.x) > 0.15:
-		return 1
-	return 2 if facing_dir.y < 0.0 else 0
 
 
 func _build_ground_shadow() -> void:

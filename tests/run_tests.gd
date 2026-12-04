@@ -446,21 +446,19 @@ func _test_visual_polish_and_animation() -> void:
 	if p != null:
 		add_child(p)
 		var has_shadow: bool = p.get_node_or_null("GroundShadow") != null
-		p.facing_dir = Vector2.DOWN
-		p.update_sprite_pose(&"walk", 0.05)
-		var f_down: int = p.sprite.frame
 		p.facing_dir = Vector2.RIGHT
+		p.update_sprite_pose(&"walk", 0.02)
+		var f_step1: int = p.sprite.frame
 		p.update_sprite_pose(&"walk", 0.15)
-		var f_side: int = p.sprite.frame
-		p.facing_dir = Vector2.UP
-		p.update_sprite_pose(&"walk", 0.25)
-		var f_up: int = p.sprite.frame
+		var f_step2: int = p.sprite.frame
+		p.update_sprite_pose(&"dash", 0.0)
+		var f_dash: int = p.sprite.frame
 		anim_ok = (
 			has_shadow
-			and p.sprite.hframes == 6
-			and p.sprite.vframes == 4
-			and f_down != f_side
-			and f_side != f_up
+			and p.sprite.hframes == 10
+			and p.sprite.vframes == 1
+			and f_step1 != f_step2
+			and f_dash == 8
 		)
 		remove_child(p)
 		p.free()
