@@ -34,6 +34,10 @@ def main() -> None:
             text = patch_key(text, "compress/mode", "0")
         elif imp.name.endswith(".ogg.import"):
             text = patch_key(text, "loop", "true")
+        elif imp.name.endswith(".ttf.import"):
+            text = patch_key(text, "antialiasing", "0")
+            text = patch_key(text, "subpixel_positioning", "0")
+            text = patch_key(text, "generate_mipmaps", "false")
         if text != orig:
             imp.write_text(text, encoding="utf-8", newline="\n")
             updated += 1

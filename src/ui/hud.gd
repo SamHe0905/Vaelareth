@@ -4,11 +4,17 @@ const PORTRAIT_KAELEN: Texture2D = preload("res://src/assets/portraits/portrait_
 const PORTRAIT_ALDRIC: Texture2D = preload("res://src/assets/portraits/portrait_aldric.png")
 const PORTRAIT_KRAVOK: Texture2D = preload("res://src/assets/portraits/portrait_kravok.png")
 const PORTRAIT_CALDRIS: Texture2D = preload("res://src/assets/portraits/portrait_caldris.png")
+const FRAME_PORTRAIT: Texture2D = preload("res://src/assets/sprites/hud_portrait_frame.png")
+const ICON_HP: Texture2D = preload("res://src/assets/sprites/icon_hp.png")
+const ICON_FORCE: Texture2D = preload("res://src/assets/sprites/icon_force.png")
+const ICON_CORE: Texture2D = preload("res://src/assets/sprites/icon_core.png")
+const DLG_TAIL: Texture2D = preload("res://src/assets/sprites/dialogue_tail.png")
 const SFX_CONFIRM: AudioStream = preload("res://src/assets/sfx/sfx_ui_confirm.wav")
 const SFX_BLIP: AudioStream = preload("res://src/assets/sfx/sfx_type_blip.wav")
 
 const TYPE_CPS: float = 52.0
 
+var _hp_ghost_bar: ProgressBar
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _energy_bar: ProgressBar
@@ -19,6 +25,7 @@ var _objective_label: Label
 var _compass_label: Label
 var _boss_box: PanelContainer
 var _boss_name_label: Label
+var _boss_ghost_bar: ProgressBar
 var _boss_bar: ProgressBar
 var _banner_panel: PanelContainer
 var _banner_title: Label
@@ -31,7 +38,7 @@ var _pulse_time: float = 0.0
 var _obj_target: Vector2 = Vector2.ZERO
 var _obj_has_target: bool = false
 
-# Chained Echoes style parchment dialogue ribbon + overlapping cutout portrait
+# Chained Echoes style parchment dialogue ribbon + speech tail + cutout portrait
 var _dlg_root: Control
 var _dlg_portrait: TextureRect
 var _dlg_speaker: Label
@@ -67,6 +74,19 @@ func _process(delta: float) -> void:
 	_pulse_time += delta
 	if _low_hp_active and _low_hp_overlay != null:
 		_low_hp_overlay.color.a = 0.10 + 0.08 * sin(_pulse_time * 6.5)
+
+	# Smooth trailing damage ghost bars (CrossCode / modern 16-bit ARPG polish)
+	if _hp_ghost_bar != null and _hp_bar != null:
+		if _hp_ghost_bar.value > _hp_bar.value:
+			_hp_ghost_bar.value = move_toward(_hp_ghost_bar.value, _hp_bar.value, 45.0 * delta)
+		else:
+			_hp_ghost_bar.value = _hp_bar.value
+
+	if _boss_ghost_bar != null and _boss_bar != null:
+		if _boss_ghost_bar.value > _boss_bar.value:
+			_boss_ghost_bar.value = move_toward(_boss_ghost_bar.value, _boss_bar.value, 60.0 * delta)
+		else:
+			_boss_ghost_bar.value = _boss_bar.value
 
 	_update_compass()
 
@@ -106,25 +126,27 @@ func _build_ui() -> void:
 	_low_hp_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_low_hp_overlay)
 
-	# Sleek CrossCode-inspired top-left status strip (minimal, zero chunky box!)
+	# Ultra-refined CrossCode / Chained Echoes Top-Left HUD
 	var hud_left: Control = Control.new()
-	hud_left.position = Vector2(6.0, 5.0)
+	hud_left.position = Vector2(6.0, 6.0)
 	hud_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hud_left)
 
+	# Sleek beveled dark bar attached directly to the octagonal portrait frame
 	var strip_bg: PanelContainer = PanelContainer.new()
-	strip_bg.position = Vector2(32.0, 3.0)
-	strip_bg.custom_minimum_size = Vector2(114.0, 24.0)
+	strip_bg.position = Vector2(30.0, 3.0)
+	strip_bg.custom_minimum_size = Vector2(126.0, 27.0)
 	strip_bg.focus_mode = Control.FOCUS_NONE
 	strip_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var strip_sb: StyleBoxFlat = StyleBoxFlat.new()
-	strip_sb.bg_color = Color(0.05, 0.07, 0.12, 0.80)
-	strip_sb.border_color = Color(0.72, 0.62, 0.38, 0.90)
+	strip_sb.bg_color = Color(0.05, 0.07, 0.13, 0.84)
+	strip_sb.border_color = UiStyleHelper.COL_GOLD_DIM
 	strip_sb.set_border_width_all(1)
+	strip_sb.border_width_top = 2
 	strip_sb.content_margin_left = 8.0
 	strip_sb.content_margin_right = 6.0
 	strip_sb.content_margin_top = 2.0
-	strip_sb.content_margin_bottom = 2.0
+	strip_sb.content_margin_bottom = 3.0
 	strip_bg.add_theme_stylebox_override(&"panel", strip_sb)
 	hud_left.add_child(strip_bg)
 
@@ -132,12 +154,15 @@ func _build_ui() -> void:
 	bars_v.add_theme_constant_override(&"separation", 2)
 	strip_bg.add_child(bars_v)
 
+	# Top stats line: [Heart] 100/100   [Gold Shard] 0
 	var num_row: HBoxContainer = HBoxContainer.new()
+	num_row.add_theme_constant_override(&"separation", 3)
 	bars_v.add_child(num_row)
 
+	num_row.add_child(_make_icon(ICON_HP))
 	_hp_label = Label.new()
-	_hp_label.text = "HP 100"
-	UiStyleHelper.style_label(_hp_label, 7, UiStyleHelper.COL_TEXT)
+	_hp_label.text = "100/100"
+	UiStyleHelper.style_label(_hp_label, 6, UiStyleHelper.COL_TEXT, true)
 	num_row.add_child(_hp_label)
 
 	var sp1: Control = Control.new()
@@ -145,61 +170,87 @@ func _build_ui() -> void:
 	sp1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	num_row.add_child(sp1)
 
+	num_row.add_child(_make_icon(ICON_CORE))
 	_score_label = Label.new()
 	_score_label.text = "0"
-	UiStyleHelper.style_label(_score_label, 7, Color(0.55, 0.94, 1.0, 1.0))
+	UiStyleHelper.style_label(_score_label, 6, UiStyleHelper.COL_GOLD, true)
 	num_row.add_child(_score_label)
 
-	_hp_bar = _make_bar(Color(0.30, 0.86, 0.44, 1.0), 100.0, 4.0)
-	bars_v.add_child(_hp_bar)
+	# Layered HP bar (trailing white/gold ghost bar underneath vibrant HP bar)
+	var hp_stack: Control = Control.new()
+	hp_stack.custom_minimum_size = Vector2(110.0, 5.0)
+	hp_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bars_v.add_child(hp_stack)
 
-	_energy_bar = _make_bar(Color(0.28, 0.82, 0.98, 1.0), 100.0, 3.0)
+	_hp_ghost_bar = _make_bar(Color(1.0, 0.88, 0.45, 0.95), 100.0, 5.0, true)
+	_hp_ghost_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hp_stack.add_child(_hp_ghost_bar)
+
+	_hp_bar = _make_bar(Color(0.26, 0.88, 0.46, 1.0), 100.0, 5.0, false)
+	_hp_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hp_stack.add_child(_hp_bar)
+
+	# Force / BM3 bar with diamond icon
+	var force_row: HBoxContainer = HBoxContainer.new()
+	force_row.add_theme_constant_override(&"separation", 3)
+	bars_v.add_child(force_row)
+	force_row.add_child(_make_icon(ICON_FORCE))
+
+	_energy_bar = _make_bar(Color(0.28, 0.84, 1.0, 1.0), 100.0, 4.0, true)
+	_energy_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_energy_bar.value = 40.0
-	bars_v.add_child(_energy_bar)
+	force_row.add_child(_energy_bar)
 
-	# Crisp compact 30x30 cutout portrait emblem on left of HUD bar
+	# Ornate octagonal portrait frame + Kaelen bust
+	var frame_rect: TextureRect = TextureRect.new()
+	frame_rect.texture = FRAME_PORTRAIT
+	frame_rect.position = Vector2(0.0, 0.0)
+	frame_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_left.add_child(frame_rect)
+
 	var thumb: TextureRect = TextureRect.new()
 	thumb.texture = PORTRAIT_KAELEN
-	thumb.position = Vector2(0.0, 0.0)
-	thumb.scale = Vector2(0.48, 0.48)
+	thumb.position = Vector2(2.0, 2.0)
+	thumb.scale = Vector2(0.47, 0.47)
 	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_left.add_child(thumb)
 
 	_bm3_label = Label.new()
-	_bm3_label.position = Vector2(34.0, 29.0)
+	_bm3_label.position = Vector2(36.0, 35.0)
 	_bm3_label.text = ""
-	UiStyleHelper.style_label(_bm3_label, 7, UiStyleHelper.COL_GOLD)
+	UiStyleHelper.style_label(_bm3_label, 8, UiStyleHelper.COL_GOLD, true)
 	_bm3_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
 	_bm3_label.add_theme_constant_override(&"outline_size", 2)
 	hud_left.add_child(_bm3_label)
 
 	_combo_label = Label.new()
-	_combo_label.position = Vector2(10.0, 44.0)
+	_combo_label.position = Vector2(10.0, 48.0)
 	_combo_label.visible = false
-	UiStyleHelper.style_label(_combo_label, 10, UiStyleHelper.COL_GOLD)
+	UiStyleHelper.style_label(_combo_label, 9, UiStyleHelper.COL_GOLD, true)
 	_combo_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.14, 1.0))
 	_combo_label.add_theme_constant_override(&"outline_size", 3)
 	add_child(_combo_label)
 
-	# Slim top-right objective pill
+	# Slim top-right objective strip
 	var obj_panel: PanelContainer = PanelContainer.new()
-	obj_panel.position = Vector2(326.0, 6.0)
-	obj_panel.custom_minimum_size = Vector2(148.0, 24.0)
+	obj_panel.position = Vector2(316.0, 6.0)
+	obj_panel.custom_minimum_size = Vector2(158.0, 24.0)
 	obj_panel.focus_mode = Control.FOCUS_NONE
 	obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var obj_sb: StyleBoxFlat = StyleBoxFlat.new()
-	obj_sb.bg_color = Color(0.05, 0.07, 0.12, 0.72)
-	obj_sb.border_color = Color(0.72, 0.62, 0.38, 0.75)
+	obj_sb.bg_color = Color(0.05, 0.07, 0.13, 0.78)
+	obj_sb.border_color = UiStyleHelper.COL_GOLD_DIM
 	obj_sb.set_border_width_all(1)
+	obj_sb.border_width_top = 2
 	obj_sb.content_margin_left = 6.0
 	obj_sb.content_margin_right = 6.0
 	obj_sb.content_margin_top = 2.0
-	obj_sb.content_margin_bottom = 2.0
+	obj_sb.content_margin_bottom = 3.0
 	obj_panel.add_theme_stylebox_override(&"panel", obj_sb)
 	add_child(obj_panel)
 
 	var obj_v: VBoxContainer = VBoxContainer.new()
-	obj_v.add_theme_constant_override(&"separation", 0)
+	obj_v.add_theme_constant_override(&"separation", 1)
 	obj_panel.add_child(obj_v)
 
 	var obj_hdr_row: HBoxContainer = HBoxContainer.new()
@@ -207,7 +258,7 @@ func _build_ui() -> void:
 
 	var obj_hdr: Label = Label.new()
 	obj_hdr.text = "GEADA RUBRA"
-	UiStyleHelper.style_label(obj_hdr, 7, UiStyleHelper.COL_GOLD)
+	UiStyleHelper.style_label(obj_hdr, 6, UiStyleHelper.COL_GOLD, true)
 	obj_hdr_row.add_child(obj_hdr)
 
 	var sp2: Control = Control.new()
@@ -217,26 +268,27 @@ func _build_ui() -> void:
 
 	_compass_label = Label.new()
 	_compass_label.text = ""
-	UiStyleHelper.style_label(_compass_label, 7, Color(0.55, 0.94, 1.0, 1.0))
+	UiStyleHelper.style_label(_compass_label, 6, Color(0.55, 0.94, 1.0, 1.0), true)
 	obj_hdr_row.add_child(_compass_label)
 
 	_objective_label = Label.new()
 	_objective_label.text = "Fale com Sabio Aldric."
 	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyleHelper.style_label(_objective_label, 7, Color(0.92, 0.95, 1.0, 0.95))
+	UiStyleHelper.style_label(_objective_label, 6, Color(0.92, 0.95, 1.0, 0.95))
 	obj_v.add_child(_objective_label)
 
-	# Sleek bottom-center Boss HP Bar
+	# Sleek bottom-center Boss HP Bar with trailing ghost drain
 	_boss_box = PanelContainer.new()
-	_boss_box.position = Vector2(110.0, 236.0)
-	_boss_box.custom_minimum_size = Vector2(260.0, 24.0)
+	_boss_box.position = Vector2(105.0, 234.0)
+	_boss_box.custom_minimum_size = Vector2(270.0, 26.0)
 	_boss_box.focus_mode = Control.FOCUS_NONE
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.visible = false
 	var boss_sb: StyleBoxFlat = StyleBoxFlat.new()
-	boss_sb.bg_color = Color(0.05, 0.07, 0.13, 0.86)
-	boss_sb.border_color = Color(0.45, 0.88, 1.0, 0.95)
+	boss_sb.bg_color = Color(0.05, 0.07, 0.13, 0.88)
+	boss_sb.border_color = Color(0.48, 0.88, 1.0, 0.95)
 	boss_sb.set_border_width_all(1)
+	boss_sb.border_width_top = 2
 	boss_sb.content_margin_left = 8.0
 	boss_sb.content_margin_right = 8.0
 	boss_sb.content_margin_top = 3.0
@@ -251,11 +303,21 @@ func _build_ui() -> void:
 	_boss_name_label = Label.new()
 	_boss_name_label.text = "KRAVOK-VEYR"
 	_boss_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyleHelper.style_label(_boss_name_label, 8, Color(0.75, 0.95, 1.0, 1.0))
+	UiStyleHelper.style_label(_boss_name_label, 8, Color(0.75, 0.96, 1.0, 1.0), true)
 	boss_v.add_child(_boss_name_label)
 
-	_boss_bar = _make_bar(Color(0.28, 0.78, 0.98, 1.0), 220.0, 5.0)
-	boss_v.add_child(_boss_bar)
+	var boss_stack: Control = Control.new()
+	boss_stack.custom_minimum_size = Vector2(252.0, 6.0)
+	boss_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_v.add_child(boss_stack)
+
+	_boss_ghost_bar = _make_bar(Color(1.0, 0.84, 0.36, 0.95), 220.0, 6.0, true)
+	_boss_ghost_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	boss_stack.add_child(_boss_ghost_bar)
+
+	_boss_bar = _make_bar(Color(0.28, 0.78, 0.98, 1.0), 220.0, 6.0, false)
+	_boss_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	boss_stack.add_child(_boss_bar)
 
 	# Center notification banner
 	_banner_panel = PanelContainer.new()
@@ -275,15 +337,15 @@ func _build_ui() -> void:
 
 	_banner_title = Label.new()
 	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyleHelper.style_label(_banner_title, 9, UiStyleHelper.COL_GOLD)
+	UiStyleHelper.style_label(_banner_title, 8, UiStyleHelper.COL_GOLD, true)
 	ban_v.add_child(_banner_title)
 
 	_banner_sub = Label.new()
 	_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyleHelper.style_label(_banner_sub, 7, UiStyleHelper.COL_TEXT)
+	UiStyleHelper.style_label(_banner_sub, 6, UiStyleHelper.COL_TEXT)
 	ban_v.add_child(_banner_sub)
 
-	# Chained Echoes style parchment dialogue ribbon + overlapping cutout portrait!
+	# Chained Echoes style parchment dialogue ribbon + speech tail + cutout bust!
 	_dlg_root = Control.new()
 	_dlg_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dlg_root.visible = false
@@ -291,11 +353,11 @@ func _build_ui() -> void:
 	add_child(_dlg_root)
 
 	var ribbon: PanelContainer = PanelContainer.new()
-	ribbon.position = Vector2(82.0, 204.0)
-	ribbon.custom_minimum_size = Vector2(376.0, 52.0)
+	ribbon.position = Vector2(86.0, 202.0)
+	ribbon.custom_minimum_size = Vector2(374.0, 54.0)
 	ribbon.focus_mode = Control.FOCUS_NONE
 	var parch_sb: StyleBoxFlat = StyleBoxFlat.new()
-	parch_sb.bg_color = Color(0.95, 0.92, 0.86, 0.97)
+	parch_sb.bg_color = Color(0.95, 0.92, 0.86, 0.98)
 	parch_sb.border_color = Color(0.24, 0.16, 0.13, 1.0)
 	parch_sb.set_border_width_all(2)
 	parch_sb.content_margin_left = 10.0
@@ -304,6 +366,12 @@ func _build_ui() -> void:
 	parch_sb.content_margin_bottom = 5.0
 	ribbon.add_theme_stylebox_override(&"panel", parch_sb)
 	_dlg_root.add_child(ribbon)
+
+	var tail_rect: TextureRect = TextureRect.new()
+	tail_rect.texture = DLG_TAIL
+	tail_rect.position = Vector2(76.0, 238.0)
+	tail_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dlg_root.add_child(tail_rect)
 
 	var dlg_v: VBoxContainer = VBoxContainer.new()
 	dlg_v.add_theme_constant_override(&"separation", 2)
@@ -316,18 +384,17 @@ func _build_ui() -> void:
 	dlg_v.add_child(_dlg_text)
 
 	var dlg_prompt: Label = Label.new()
-	dlg_prompt.text = "[E / Espaco] >"
+	dlg_prompt.text = "[E / ESPACO] >"
 	dlg_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	UiStyleHelper.style_label(dlg_prompt, 7, Color(0.45, 0.28, 0.18, 1.0))
+	UiStyleHelper.style_label(dlg_prompt, 6, Color(0.48, 0.28, 0.16, 1.0), true)
 	dlg_v.add_child(dlg_prompt)
 
-	# Dark nameplate tab resting above parchment ribbon (Chained Echoes style)
 	var name_tab: PanelContainer = PanelContainer.new()
-	name_tab.position = Vector2(92.0, 191.0)
+	name_tab.position = Vector2(96.0, 190.0)
 	name_tab.focus_mode = Control.FOCUS_NONE
 	var tab_sb: StyleBoxFlat = StyleBoxFlat.new()
-	tab_sb.bg_color = Color(0.14, 0.11, 0.16, 0.96)
-	tab_sb.border_color = Color(0.76, 0.62, 0.34, 1.0)
+	tab_sb.bg_color = Color(0.13, 0.10, 0.15, 0.98)
+	tab_sb.border_color = UiStyleHelper.COL_GOLD
 	tab_sb.set_border_width_all(1)
 	tab_sb.content_margin_left = 6.0
 	tab_sb.content_margin_right = 6.0
@@ -337,18 +404,26 @@ func _build_ui() -> void:
 	_dlg_root.add_child(name_tab)
 
 	_dlg_speaker = Label.new()
-	UiStyleHelper.style_label(_dlg_speaker, 8, UiStyleHelper.COL_GOLD)
+	UiStyleHelper.style_label(_dlg_speaker, 7, UiStyleHelper.COL_GOLD, true)
 	name_tab.add_child(_dlg_speaker)
 
-	# Cutout transparent bust overlapping left side of parchment ribbon (NO square frame!)
 	_dlg_portrait = TextureRect.new()
-	_dlg_portrait.position = Vector2(16.0, 192.0)
+	_dlg_portrait.position = Vector2(14.0, 192.0)
 	_dlg_portrait.custom_minimum_size = Vector2(68.0, 68.0)
 	_dlg_portrait.size = Vector2(68.0, 68.0)
 	_dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_dlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_dlg_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dlg_root.add_child(_dlg_portrait)
+
+
+func _make_icon(tex: Texture2D) -> TextureRect:
+	var tr: TextureRect = TextureRect.new()
+	tr.texture = tex
+	tr.custom_minimum_size = Vector2(8.0, 8.0)
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
 
 
 func _update_compass() -> void:
@@ -378,7 +453,9 @@ func _vec_to_compass(v: Vector2) -> String:
 	return "O <"
 
 
-func _make_bar(fill_col: Color, max_val: float, height: float = 5.0) -> ProgressBar:
+func _make_bar(
+	fill_col: Color, max_val: float, height: float = 5.0, draw_bg: bool = true
+) -> ProgressBar:
 	var bar: ProgressBar = ProgressBar.new()
 	bar.max_value = max_val
 	bar.value = max_val
@@ -387,7 +464,7 @@ func _make_bar(fill_col: Color, max_val: float, height: float = 5.0) -> Progress
 	bar.focus_mode = Control.FOCUS_NONE
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
-	bg_sb.bg_color = Color(0.04, 0.06, 0.10, 1.0)
+	bg_sb.bg_color = Color(0.03, 0.05, 0.09, 0.95) if draw_bg else Color(0.0, 0.0, 0.0, 0.0)
 	var fill_sb: StyleBoxFlat = StyleBoxFlat.new()
 	fill_sb.bg_color = fill_col
 	bar.add_theme_stylebox_override(&"background", bg_sb)
@@ -415,8 +492,9 @@ func _hide_banner() -> void:
 
 func _on_player_health_changed(current: int, max_hp: int) -> void:
 	_hp_bar.max_value = float(max_hp)
+	_hp_ghost_bar.max_value = float(max_hp)
 	_hp_bar.value = float(current)
-	_hp_label.text = "HP %d" % current
+	_hp_label.text = "%d/%d" % [current, max_hp]
 	var ratio: float = float(current) / float(maxi(1, max_hp))
 	_low_hp_active = current > 0 and ratio <= 0.32
 	if not _low_hp_active and _low_hp_overlay != null:
@@ -473,12 +551,15 @@ func _on_save_notification(message: String) -> void:
 func _on_boss_started(boss_name: String, max_hp: int) -> void:
 	_boss_name_label.text = boss_name.to_upper()
 	_boss_bar.max_value = float(max_hp)
+	_boss_ghost_bar.max_value = float(max_hp)
 	_boss_bar.value = float(max_hp)
+	_boss_ghost_bar.value = float(max_hp)
 	_boss_box.visible = true
 
 
 func _on_boss_health_changed(current: int, max_hp: int) -> void:
 	_boss_bar.max_value = float(max_hp)
+	_boss_ghost_bar.max_value = float(max_hp)
 	_boss_bar.value = float(current)
 
 
