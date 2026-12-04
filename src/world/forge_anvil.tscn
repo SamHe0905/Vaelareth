@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/world/forge_anvil.gd" id="1_fa"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_fa"]
+radius = 22.0
+
+[node name="ForgeAnvil" type="Area2D"]
+collision_layer = 128
+collision_mask = 2
+script = ExtResource("1_fa")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -18)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_fa")
+
+[node name="PromptLabel" type="Label" parent="."]
+offset_left = -36.0
+offset_top = -44.0
+offset_right = 36.0
+offset_bottom = -30.0
+text = "[E] Forja Core"
+horizontal_alignment = 1

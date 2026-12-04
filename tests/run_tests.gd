@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 16
+const EXPECTED_CHECKS: int = 21
 
 var _passed: int = 0
 var _failed: int = 0
@@ -14,6 +14,7 @@ func _ready() -> void:
 	_test_audio_buses_present()
 	_test_act1_scenes_boot_clean()
 	_test_polish_systems()
+	_test_campaign_systems()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -38,7 +39,7 @@ func _test_save_manager_roundtrip_and_types() -> void:
 	_expect(SaveManager.save_slot(99, payload, test_dir), "save_slot gravacao atomica")
 	var loaded: Dictionary = SaveManager.load_slot(99, test_dir)
 	var data: Dictionary = loaded.get("data", {}) as Dictionary
-	_expect(int(loaded.get("schema_version", -1)) == 1, "schema_version == 1")
+	_expect(int(loaded.get("schema_version", -1)) == 2, "schema_version == 2")
 	_expect(int(data.get("player_hp", 0)) == 85, "player_hp convertido para int")
 	_expect(int(data.get("score", 0)) == 420, "score convertido para int")
 
@@ -171,6 +172,99 @@ func _test_polish_systems() -> void:
 		remove_child(crate)
 		crate.free()
 	_expect(crate_ok, "DestructibleCrate instancia com HealthComponent e Hurtbox")
+
+
+func _test_campaign_systems() -> void:
+	GameManager.reset_run("espadachim_arcano")
+	GameManager.set_flag("act1_done", true)
+	GameManager.unlock_region("dunas_clamor")
+	GameManager.set_faction("solaria")
+	GameManager.vesper_fate = "saved"
+	GameManager.solvyrn_fate = "spared"
+	GameManager.score = 1200
+	var up1: Dictionary = GameManager.try_upgrade_weapon()
+	var up2: Dictionary = GameManager.try_upgrade_weapon()
+	var up3: Dictionary = GameManager.try_upgrade_weapon()
+	var up4: Dictionary = GameManager.try_upgrade_weapon()
+	_expect(
+		bool(up1.get("ok", false))
+		and bool(up2.get("ok", false))
+		and bool(up3.get("ok", false))
+		and not bool(up4.get("ok", false))
+		and GameManager.weapon_tier == 3,
+		"Weapon progression Osmium -> SIGMetal -> Mithril -> Archridium"
+	)
+
+	var test_dir: String = "user://test_saves_tmp"
+	var payload: Dictionary = GameManager.build_save_payload(140, Vector2(200.0, 300.0))
+	SaveManager.save_slot(98, payload, test_dir)
+	GameManager.reset_run("espadachim_arcano")
+	var loaded: Dictionary = SaveManager.load_slot(98, test_dir)
+	GameManager.apply_save_payload(loaded.get("data", {}) as Dictionary)
+	_expect(
+		GameManager.weapon_tier == 3
+		and GameManager.faction_id == "solaria"
+		and GameManager.vesper_fate == "saved"
+		and GameManager.solvyrn_fate == "spared"
+		and GameManager.get_flag("act1_done")
+		and GameManager.is_region_unlocked("dunas_clamor"),
+		"SaveManager v2 roundtrip de flags, faccao, arma e regioes"
+	)
+
+	GameManager.set_faction("solaria")
+	var p_sol: Dictionary = GameManager.get_bm3_profile()
+	GameManager.set_faction("noctis")
+	var p_noc: Dictionary = GameManager.get_bm3_profile()
+	GameManager.set_faction("torre")
+	var p_tor: Dictionary = GameManager.get_bm3_profile()
+	_expect(
+		float(p_sol.get("regen", 0.0)) > 0.0
+		and float(p_noc.get("dmg_mult", 1.0)) > 1.2
+		and float(p_tor.get("duration", 12.0)) > 15.0,
+		"Bonus de faccao no 3o Despertar (Solaria / Noctis / Torre)"
+	)
+
+	var wm_p: PackedScene = load("res://src/ui/world_map_overlay.tscn") as PackedScene
+	var wp_p: PackedScene = load("res://src/world/warp_portal.tscn") as PackedScene
+	var fa_p: PackedScene = load("res://src/world/forge_anvil.tscn") as PackedScene
+	var wm_i: Node = wm_p.instantiate() if wm_p != null else null
+	var wp_i: Node = wp_p.instantiate() if wp_p != null else null
+	var fa_i: Node = fa_p.instantiate() if fa_p != null else null
+	var ok_nodes: bool = wm_i != null and wp_i != null and fa_i != null
+	if ok_nodes:
+		add_child(wm_i)
+		add_child(wp_i)
+		add_child(fa_i)
+		remove_child(wm_i)
+		remove_child(wp_i)
+		remove_child(fa_i)
+		wm_i.free()
+		wp_i.free()
+		fa_i.free()
+	_expect(ok_nodes, "WorldMapOverlay, WarpPortal e ForgeAnvil instanciam limpos")
+
+	var hud_p: PackedScene = load("res://src/ui/hud.tscn") as PackedScene
+	var hud_i: Node = hud_p.instantiate() if hud_p != null else null
+	var picked: Array[String] = [""]
+	var cb: Callable = func(cid: String) -> void: picked[0] = cid
+	EventBus.dialogue_choice_selected.connect(cb)
+	if hud_i != null:
+		add_child(hud_i)
+		var dlg_lines: Array[Dictionary] = [
+			{
+				"speaker": "Teste",
+				"portrait": "kaelen",
+				"text": "Escolha",
+				"choices": [{"id": "opt_a", "label": "Opcao A"}],
+			},
+		]
+		EventBus.dialogue_requested.emit(dlg_lines)
+		hud_i.call("_on_choice_picked", "opt_a")
+		remove_child(hud_i)
+		hud_i.free()
+	EventBus.dialogue_choice_selected.disconnect(cb)
+	_expect(picked[0] == "opt_a", "HUD dialogo multipla escolha emite choice_id")
+	GameManager.reset_run("espadachim_arcano")
 
 
 func _inc_counter(arr: Array[int]) -> void:

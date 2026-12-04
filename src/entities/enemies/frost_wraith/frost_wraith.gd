@@ -10,6 +10,13 @@ const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn
 @export var aggro_radius: float = 126.0
 @export var patrol_radius: float = 42.0
 
+var custom_texture: Texture2D = null
+var custom_max_hp: int = 0
+var custom_damage: int = 0
+var custom_speed: float = 0.0
+var custom_tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+var custom_score_reward: int = 25
+
 var home_position: Vector2 = Vector2.ZERO
 var target_player: Node2D = null
 var pending_knockback: Vector2 = Vector2.ZERO
@@ -32,17 +39,21 @@ func _ready() -> void:
 	collision_mask = 1 | 4
 	home_position = global_position
 	health_component.apply_stats(STATS_RES, false)
+	if custom_max_hp > 0:
+		health_component.max_hp = custom_max_hp
+		health_component.set_current_hp(custom_max_hp)
 
-	sprite.texture = TEX
+	sprite.texture = custom_texture if custom_texture != null else TEX
 	sprite.hframes = 1
 	sprite.position = Vector2(0.0, -18.0)
+	sprite.modulate = custom_tint
 	_setup_flash_material()
 	_build_mini_hp_bar()
 
 	hitbox.collision_layer = 32
 	hitbox.collision_mask = 0
 	hitbox.one_shot_per_activation = false
-	hitbox.damage = STATS_RES.attack_damage
+	hitbox.damage = custom_damage if custom_damage > 0 else STATS_RES.attack_damage
 	hitbox.knockback_force = STATS_RES.knockback_force
 
 	hurtbox.collision_layer = 64
@@ -55,7 +66,17 @@ func _ready() -> void:
 
 
 func get_move_speed() -> float:
-	return STATS_RES.move_speed
+	return custom_speed if custom_speed > 0.0 else STATS_RES.move_speed
+
+
+func configure_variant(
+	tex: Texture2D, max_hp_val: int, dmg_val: int, spd_val: float, tint: Color = Color.WHITE
+) -> void:
+	custom_texture = tex
+	custom_max_hp = max_hp_val
+	custom_damage = dmg_val
+	custom_speed = spd_val
+	custom_tint = tint
 
 
 func update_hover(delta: float, chasing: bool) -> void:

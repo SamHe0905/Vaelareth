@@ -41,6 +41,20 @@ func _unhandled_input(event: InputEvent) -> void:
 func _trigger_dialogue() -> void:
 	var lines: Array[Dictionary] = []
 	if GameManager.dragon_repelled:
+		if not GameManager.get_flag("act1_done"):
+			GameManager.set_flag("act1_done", true)
+			GameManager.unlock_region("dunas_clamor")
+			GameManager.unlock_region("selva_lamento")
+			GameManager.unlock_region("porto_brasa")
+			GameManager.unlock_region("bastiao_quebrado")
+			EventBus.objective_updated.emit(
+				"Use o Portal Warp [E] ou Mapa Continental para iniciar o Ato II!"
+			)
+			EventBus.banner_requested.emit(
+				"PORTAIS WARP LIBERADOS!",
+				"Ato II aberto: Dunas do Clamor, Selva, Porto Brasa e Bastiao.",
+				4.0
+			)
 		lines = [
 			{
 				"speaker": "Sabio Aldric",

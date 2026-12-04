@@ -9,6 +9,7 @@ const ICON_HP: Texture2D = preload("res://src/assets/sprites/icon_hp.png")
 const ICON_FORCE: Texture2D = preload("res://src/assets/sprites/icon_force.png")
 const ICON_CORE: Texture2D = preload("res://src/assets/sprites/icon_core.png")
 const DLG_TAIL: Texture2D = preload("res://src/assets/sprites/dialogue_tail.png")
+const SFX_MOVE: AudioStream = preload("res://src/assets/sfx/sfx_ui_move.wav")
 const SFX_CONFIRM: AudioStream = preload("res://src/assets/sfx/sfx_ui_confirm.wav")
 const SFX_BLIP: AudioStream = preload("res://src/assets/sfx/sfx_type_blip.wav")
 
@@ -22,6 +23,8 @@ var _bm3_label: Label
 var _score_label: Label
 var _combo_label: Label
 var _objective_label: Label
+var _region_label: Label
+var _gear_label: Label
 var _compass_label: Label
 var _boss_box: PanelContainer
 var _boss_name_label: Label
@@ -49,6 +52,12 @@ var _dlg_active: bool = false
 var _dlg_full_text: String = ""
 var _dlg_chars_shown: float = 0.0
 var _dlg_blip_cd: float = 0.0
+var _dlg_choice_panel: PanelContainer
+var _dlg_choice_vbox: VBoxContainer
+var _dlg_choice_guard: UiFocusGuard
+var _dlg_waiting_choice: bool = false
+var _dlg_current_choices: Array[Dictionary] = []
+var _portrait_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -68,6 +77,13 @@ func _ready() -> void:
 	EventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	EventBus.boss_defeated.connect(_on_boss_defeated)
 	EventBus.dialogue_requested.connect(_on_dialogue_requested)
+	EventBus.region_changed.connect(_on_region_changed)
+	EventBus.weapon_upgraded.connect(_on_weapon_upgraded)
+	EventBus.faction_changed.connect(_on_faction_changed)
+	EventBus.banner_requested.connect(_show_banner)
+	_refresh_gear_badge()
+	var reg: Dictionary = CampaignRegistry.get_region(GameManager.current_region_id)
+	_on_region_changed(GameManager.current_region_id, str(reg.get("name", "Geada Rubra")))
 
 
 func _process(delta: float) -> void:
@@ -99,10 +115,12 @@ func _process(delta: float) -> void:
 		if _dlg_blip_cd <= 0.0:
 			_dlg_blip_cd = 0.065
 			EventBus.ui_sfx_requested.emit(SFX_BLIP)
+		if int(_dlg_chars_shown) >= _dlg_full_text.length() and not _dlg_current_choices.is_empty():
+			_show_dialogue_choices()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _dlg_active:
+	if not _dlg_active or _dlg_waiting_choice:
 		return
 	var advance: bool = (
 		event.is_action_pressed(&"interact")
@@ -113,6 +131,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if int(_dlg_chars_shown) < _dlg_full_text.length():
 			_dlg_chars_shown = float(_dlg_full_text.length())
 			_dlg_text.visible_characters = -1
+			if not _dlg_current_choices.is_empty():
+				_show_dialogue_choices()
 		else:
 			_advance_dialogue()
 		get_viewport().set_input_as_handled()
@@ -216,12 +236,20 @@ func _build_ui() -> void:
 	hud_left.add_child(thumb)
 
 	_bm3_label = Label.new()
-	_bm3_label.position = Vector2(36.0, 35.0)
+	_bm3_label.position = Vector2(36.0, 34.0)
 	_bm3_label.text = ""
-	UiStyleHelper.style_label(_bm3_label, 8, UiStyleHelper.COL_GOLD, true)
+	UiStyleHelper.style_label(_bm3_label, 7, UiStyleHelper.COL_GOLD, true)
 	_bm3_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
 	_bm3_label.add_theme_constant_override(&"outline_size", 2)
 	hud_left.add_child(_bm3_label)
+
+	_gear_label = Label.new()
+	_gear_label.position = Vector2(4.0, 35.0)
+	_gear_label.text = "OSMIUM"
+	UiStyleHelper.style_label(_gear_label, 6, Color(0.70, 0.90, 1.0, 0.95), true)
+	_gear_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
+	_gear_label.add_theme_constant_override(&"outline_size", 2)
+	hud_left.add_child(_gear_label)
 
 	_combo_label = Label.new()
 	_combo_label.position = Vector2(10.0, 48.0)
@@ -256,10 +284,10 @@ func _build_ui() -> void:
 	var obj_hdr_row: HBoxContainer = HBoxContainer.new()
 	obj_v.add_child(obj_hdr_row)
 
-	var obj_hdr: Label = Label.new()
-	obj_hdr.text = "GEADA RUBRA"
-	UiStyleHelper.style_label(obj_hdr, 6, UiStyleHelper.COL_GOLD, true)
-	obj_hdr_row.add_child(obj_hdr)
+	_region_label = Label.new()
+	_region_label.text = "GEADA RUBRA"
+	UiStyleHelper.style_label(_region_label, 6, UiStyleHelper.COL_GOLD, true)
+	obj_hdr_row.add_child(_region_label)
 
 	var sp2: Control = Control.new()
 	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -416,6 +444,24 @@ func _build_ui() -> void:
 	_dlg_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dlg_root.add_child(_dlg_portrait)
 
+	_dlg_choice_guard = UiFocusGuard.new()
+	add_child(_dlg_choice_guard)
+	_dlg_choice_guard.set_active(false)
+
+	_dlg_choice_panel = PanelContainer.new()
+	_dlg_choice_panel.position = Vector2(120.0, 102.0)
+	_dlg_choice_panel.custom_minimum_size = Vector2(330.0, 40.0)
+	_dlg_choice_panel.visible = false
+	_dlg_choice_panel.focus_mode = Control.FOCUS_NONE
+	_dlg_choice_panel.add_theme_stylebox_override(
+		&"panel", UiStyleHelper.make_panel_style(UiStyleHelper.COL_GOLD)
+	)
+	_dlg_root.add_child(_dlg_choice_panel)
+
+	_dlg_choice_vbox = VBoxContainer.new()
+	_dlg_choice_vbox.add_theme_constant_override(&"separation", 4)
+	_dlg_choice_panel.add_child(_dlg_choice_vbox)
+
 
 func _make_icon(tex: Texture2D) -> TextureRect:
 	var tr: TextureRect = TextureRect.new()
@@ -563,18 +609,75 @@ func _on_boss_health_changed(current: int, max_hp: int) -> void:
 	_boss_bar.value = float(current)
 
 
-func _on_boss_phase_changed(_phase: int, subtitle: String) -> void:
+func _on_boss_phase_changed(phase_num: int, subtitle: String) -> void:
 	_boss_name_label.text = subtitle
-	_show_banner("FASE 2 — FURIA GLACIAL!", "Desvie dos circulos glaciais no chao!", 2.8)
+	_show_banner(
+		"FASE %d — %s" % [phase_num, subtitle],
+		"Mantenha a guarda e use o 3o Despertar!",
+		2.8
+	)
 
 
 func _on_boss_defeated(boss_name: String) -> void:
 	_boss_box.visible = false
 	_show_banner(
-		"%s REPELIDO!" % boss_name.to_upper(),
-		"Ato I concluido! Retorne ao Sabio Aldric na vila.",
-		4.2
+		"%s DERROTADO!" % boss_name.to_upper(),
+		"A energia do Nucleo se estabiliza na arena.",
+		3.6
 	)
+
+
+func _on_region_changed(_region_id: String, region_name: String) -> void:
+	if _region_label != null:
+		_region_label.text = region_name.to_upper()
+
+
+func _on_weapon_upgraded(_tier_idx: int, tier_name: String) -> void:
+	_refresh_gear_badge()
+	_show_banner("FORJA CONCLUIDA: " + tier_name.to_upper(), "Lamina de Kaelen fortalecida!", 2.8)
+
+
+func _on_faction_changed(faction_id: String) -> void:
+	_refresh_gear_badge()
+	var info: Dictionary = CampaignRegistry.get_faction_info(faction_id)
+	_show_banner(
+		"ALIANCA: " + str(info.get("name", "")).to_upper(),
+		str(info.get("bm3_perk", "")),
+		3.8
+	)
+
+
+func _refresh_gear_badge() -> void:
+	if _gear_label == null:
+		return
+	var tier: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
+	var t_name: String = str(tier.get("name", "Osmium")).to_upper()
+	var fac: Dictionary = CampaignRegistry.get_faction_info(GameManager.faction_id)
+	var f_short: String = str(fac.get("short", ""))
+	if f_short.is_empty():
+		_gear_label.text = t_name
+	else:
+		_gear_label.text = "%s | %s" % [t_name, f_short]
+
+
+func _resolve_portrait(p_key: String) -> Texture2D:
+	if p_key == "aldric":
+		return PORTRAIT_ALDRIC
+	if p_key == "kravok":
+		return PORTRAIT_KRAVOK
+	if p_key == "caldris":
+		return PORTRAIT_CALDRIS
+	if p_key == "kaelen":
+		return PORTRAIT_KAELEN
+	if _portrait_cache.has(p_key):
+		return _portrait_cache[p_key] as Texture2D
+	var path: String = "res://src/assets/portraits/portrait_%s.png" % p_key
+	if ResourceLoader.exists(path):
+		var loaded: Texture2D = load(path) as Texture2D
+		if loaded != null:
+			_portrait_cache[p_key] = loaded
+			return loaded
+	return PORTRAIT_KAELEN
 
 
 func _on_dialogue_requested(entries: Array[Dictionary]) -> void:
@@ -583,6 +686,9 @@ func _on_dialogue_requested(entries: Array[Dictionary]) -> void:
 	_dlg_queue = entries
 	_dlg_index = 0
 	_dlg_active = true
+	_dlg_waiting_choice = false
+	_dlg_choice_panel.visible = false
+	_dlg_choice_guard.set_active(false)
 	_dlg_root.visible = true
 	GameManager.set_state(GameManager.GameState.DIALOGUE)
 	_render_dialogue_entry()
@@ -595,15 +701,54 @@ func _render_dialogue_entry() -> void:
 	_dlg_text.text = _dlg_full_text
 	_dlg_chars_shown = 0.0
 	_dlg_text.visible_characters = 0
+	_dlg_waiting_choice = false
+	_dlg_choice_panel.visible = false
+	_dlg_choice_guard.set_active(false)
+	_dlg_current_choices = []
+	var raw_choices: Variant = item.get("choices", [])
+	if raw_choices is Array:
+		for ch: Variant in (raw_choices as Array):
+			if ch is Dictionary:
+				_dlg_current_choices.append(ch as Dictionary)
 	var p_key: String = str(item.get("portrait", "kaelen"))
-	if p_key == "aldric":
-		_dlg_portrait.texture = PORTRAIT_ALDRIC
-	elif p_key == "kravok":
-		_dlg_portrait.texture = PORTRAIT_KRAVOK
-	elif p_key == "caldris":
-		_dlg_portrait.texture = PORTRAIT_CALDRIS
-	else:
-		_dlg_portrait.texture = PORTRAIT_KAELEN
+	_dlg_portrait.texture = _resolve_portrait(p_key)
+
+
+func _show_dialogue_choices() -> void:
+	if _dlg_waiting_choice or _dlg_current_choices.is_empty():
+		return
+	_dlg_waiting_choice = true
+	for child: Node in _dlg_choice_vbox.get_children():
+		child.queue_free()
+	var btns: Array[Control] = []
+	for ch: Dictionary in _dlg_current_choices:
+		var cid: String = str(ch.get("id", ""))
+		var lbl: String = str(ch.get("label", "Escolher"))
+		var b: Button = Button.new()
+		b.text = lbl
+		UiStyleHelper.style_button(b, 7)
+		b.pressed.connect(_on_choice_picked.bind(cid))
+		b.focus_entered.connect(_play_choice_move)
+		_dlg_choice_vbox.add_child(b)
+		btns.append(b)
+	_dlg_choice_panel.visible = true
+	_dlg_choice_guard.bind_vertical_cycle(btns)
+	_dlg_choice_guard.set_active(true)
+	_dlg_choice_guard.focus_first_deferred()
+
+
+func _on_choice_picked(choice_id: String) -> void:
+	_dlg_waiting_choice = false
+	_dlg_choice_panel.visible = false
+	_dlg_choice_guard.set_active(false)
+	_dlg_current_choices = []
+	EventBus.dialogue_choice_selected.emit(choice_id)
+	_advance_dialogue()
+
+
+func _play_choice_move() -> void:
+	if _dlg_waiting_choice:
+		EventBus.ui_sfx_requested.emit(SFX_MOVE)
 
 
 func _advance_dialogue() -> void:
@@ -611,6 +756,9 @@ func _advance_dialogue() -> void:
 	_dlg_index += 1
 	if _dlg_index >= _dlg_queue.size():
 		_dlg_active = false
+		_dlg_waiting_choice = false
+		_dlg_choice_panel.visible = false
+		_dlg_choice_guard.set_active(false)
 		_dlg_root.visible = false
 		GameManager.set_state(GameManager.GameState.PLAYING)
 		EventBus.dialogue_finished.emit()

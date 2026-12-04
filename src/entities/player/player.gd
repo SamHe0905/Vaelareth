@@ -37,6 +37,7 @@ var dash_cooldown: float = 0.0
 var force_energy: float = 40.0
 var bm3_active: bool = false
 var bm3_timer: float = 0.0
+var bm3_max_duration: float = BM3_DURATION
 var pending_knockback: Vector2 = Vector2.ZERO
 var anim_timer: float = 0.0
 
@@ -44,6 +45,7 @@ var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
 var _orbital_runes: Array[Sprite2D] = []
 var _orbit_angle: float = 0.0
+var _bm3_regen_accum: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var slash_sprite: Sprite2D = $SlashSprite
@@ -59,6 +61,8 @@ func _ready() -> void:
 	style_data = _resolve_style(GameManager.selected_style_id)
 	if style_data != null and style_data.stats != null:
 		health_component.apply_stats(style_data.stats, false)
+	_apply_weapon_hp_bonus(false)
+	EventBus.weapon_upgraded.connect(_on_weapon_upgraded)
 
 	sprite.texture = _resolve_style_sheet(GameManager.selected_style_id)
 	sprite.hframes = 1
@@ -105,11 +109,19 @@ func _physics_process(delta: float) -> void:
 		else:
 			EventBus.combo_updated.emit(combo_hits, combo_hits_timer / COMBO_DECAY)
 	if bm3_active:
+		var profile: Dictionary = GameManager.get_bm3_profile()
+		var regen_rate: float = float(profile.get("regen", 0.0))
+		if regen_rate > 0.0 and not health_component.is_dead:
+			_bm3_regen_accum += regen_rate * delta
+			if _bm3_regen_accum >= 1.0:
+				var heal_pts: int = int(_bm3_regen_accum)
+				_bm3_regen_accum -= float(heal_pts)
+				health_component.heal(heal_pts)
 		bm3_timer = maxf(0.0, bm3_timer - delta)
-		force_energy = (bm3_timer / BM3_DURATION) * MAX_ENERGY
+		force_energy = (bm3_timer / maxf(1.0, bm3_max_duration)) * MAX_ENERGY
 		_update_bm3_runes(delta)
 		EventBus.player_energy_changed.emit(force_energy, MAX_ENERGY)
-		EventBus.bm3_state_changed.emit(true, bm3_timer, BM3_DURATION)
+		EventBus.bm3_state_changed.emit(true, bm3_timer, bm3_max_duration)
 		if bm3_timer <= 0.0:
 			_deactivate_bm3()
 
@@ -147,11 +159,15 @@ func get_attack_duration() -> float:
 
 
 func get_attack_damage(step: int) -> int:
+	var tier_info: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
+	var weapon_bonus: float = float(int(tier_info.get("dmg", 0)))
 	var base_dmg: float = float(style_data.stats.attack_damage if style_data != null else 18)
+	base_dmg += weapon_bonus
 	if step == 2 and style_data != null:
 		base_dmg *= style_data.combo_multiplier
 	if bm3_active and style_data != null:
-		base_dmg *= style_data.bm3_damage_bonus
+		var profile: Dictionary = GameManager.get_bm3_profile()
+		base_dmg *= style_data.bm3_damage_bonus * float(profile.get("dmg_mult", 1.0))
 	return int(roundf(base_dmg))
 
 
@@ -165,24 +181,28 @@ func add_energy(amount: float) -> void:
 func try_activate_bm3() -> void:
 	if bm3_active or force_energy < MAX_ENERGY:
 		return
+	var profile: Dictionary = GameManager.get_bm3_profile()
+	var aura_col: Color = profile.get("color", Color(1.0, 0.84, 0.28, 1.0)) as Color
+	if GameManager.faction_id.is_empty() and style_data != null:
+		aura_col = style_data.bm3_color
 	bm3_active = true
-	bm3_timer = BM3_DURATION
+	bm3_max_duration = float(profile.get("duration", BM3_DURATION))
+	bm3_timer = bm3_max_duration
+	_bm3_regen_accum = 0.0
 	AudioManager.duck_music_for_voice(-5.5, 0.7)
 	EventBus.sfx_requested.emit(SFX_BM3, 0.0)
 	EventBus.camera_shake_requested.emit(4.5, 0.28)
 	EventBus.hit_burst_requested.emit(
-		global_position + Vector2(0.0, -12.0), Color(1.0, 0.86, 0.32), 18
+		global_position + Vector2(0.0, -12.0), aura_col, 18
 	)
 	if _flash_mat != null:
-		var aura_col: Color = (
-			style_data.bm3_color if style_data != null else Color(1.0, 0.84, 0.28, 1.0)
-		)
 		_flash_mat.set_shader_parameter(&"aura_color", aura_col)
 		_flash_mat.set_shader_parameter(&"aura_amount", 1.0)
 	for rune: Sprite2D in _orbital_runes:
+		rune.modulate = aura_col
 		rune.visible = true
-	_trigger_flash(Color(1.0, 0.94, 0.55, 1.0), 0.28)
-	EventBus.bm3_state_changed.emit(true, bm3_timer, BM3_DURATION)
+	_trigger_flash(aura_col.lightened(0.35), 0.28)
+	EventBus.bm3_state_changed.emit(true, bm3_timer, bm3_max_duration)
 
 
 func update_sprite_pose(mode: StringName, phase: float) -> void:
@@ -225,9 +245,19 @@ func perform_slash_vfx(step: int) -> void:
 	slash_sprite.rotation = dir_norm.angle()
 	slash_sprite.scale = Vector2(scale_mult, scale_mult)
 	slash_sprite.frame = clampi(step, 0, 2)
+	var tier_info: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
+	var weapon_col: Color = tier_info.get("color", Color(0.29, 0.88, 0.96, 1.0)) as Color
+	var profile: Dictionary = GameManager.get_bm3_profile()
+	var bm3_col: Color = (
+		profile.get("color", Color(1.0, 0.84, 0.28, 1.0)) as Color
+		if not GameManager.faction_id.is_empty()
+		else (style_data.bm3_color if style_data != null else Color(1.0, 0.84, 0.28, 1.0))
+	)
 	var accent: Color = (
-		style_data.bm3_color if bm3_active else style_data.accent_color
-	) if style_data != null else Color(0.29, 0.88, 0.96, 1.0)
+		bm3_col if bm3_active
+		else (weapon_col if GameManager.weapon_tier > 0
+			else (style_data.accent_color if style_data != null else weapon_col))
+	)
 	slash_sprite.modulate = accent
 	slash_sprite.visible = true
 
@@ -307,12 +337,35 @@ func _update_bm3_runes(delta: float) -> void:
 func _deactivate_bm3() -> void:
 	bm3_active = false
 	bm3_timer = 0.0
+	_bm3_regen_accum = 0.0
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter(&"aura_amount", 0.0)
 	for rune: Sprite2D in _orbital_runes:
 		rune.visible = false
-	EventBus.bm3_state_changed.emit(false, 0.0, BM3_DURATION)
+	EventBus.bm3_state_changed.emit(false, 0.0, bm3_max_duration)
 	EventBus.player_energy_changed.emit(force_energy, MAX_ENERGY)
+
+
+func _apply_weapon_hp_bonus(heal_diff: bool) -> void:
+	if style_data == null or style_data.stats == null:
+		return
+	var tier_info: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
+	var hp_bonus: int = int(tier_info.get("hp", 0))
+	var new_max: int = style_data.stats.max_hp + hp_bonus
+	var diff: int = maxi(0, new_max - health_component.max_hp)
+	health_component.max_hp = new_max
+	if heal_diff and diff > 0:
+		health_component.heal(diff)
+	else:
+		health_component.set_current_hp(mini(health_component.current_hp + diff, new_max))
+
+
+func _on_weapon_upgraded(_tier_idx: int, _tier_name: String) -> void:
+	_apply_weapon_hp_bonus(true)
+	EventBus.hit_burst_requested.emit(
+		global_position + Vector2(0.0, -14.0), Color(1.0, 0.84, 0.34, 1.0), 16
+	)
+	_trigger_flash(Color(1.0, 0.92, 0.45, 1.0), 0.24)
 
 
 func _resolve_style(style_id: String) -> BattleStyleData:

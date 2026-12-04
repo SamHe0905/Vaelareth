@@ -12,6 +12,8 @@ const WRAITH_SCENE: PackedScene = preload(
 const KRAVOK_SCENE: PackedScene = preload("res://src/entities/enemies/kravok_veyr/kravok_veyr.tscn")
 const ALDRIC_SCENE: PackedScene = preload("res://src/entities/npcs/aldric/aldric_npc.tscn")
 const CHECKPOINT_SCENE: PackedScene = preload("res://src/world/checkpoint_crystal.tscn")
+const WARP_SCENE: PackedScene = preload("res://src/world/warp_portal.tscn")
+const FORGE_SCENE: PackedScene = preload("res://src/world/forge_anvil.tscn")
 const WORD_WALL_SCENE: PackedScene = preload("res://src/world/word_wall.tscn")
 const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn")
 const CRATE_SCENE: PackedScene = preload("res://src/world/destructible_crate.tscn")
@@ -19,6 +21,7 @@ const ELIXIR_SCENE: PackedScene = preload("res://src/world/healing_elixir_pickup
 const LORE_SCENE: PackedScene = preload("res://src/world/lore_tablet.tscn")
 const HUD_SCENE: PackedScene = preload("res://src/ui/hud.tscn")
 const PAUSE_SCENE: PackedScene = preload("res://src/ui/pause_menu.tscn")
+const WORLD_MAP_SCENE: PackedScene = preload("res://src/ui/world_map_overlay.tscn")
 
 const WORLD_W: int = 768
 const WORLD_H: int = 512
@@ -65,7 +68,13 @@ func _ready() -> void:
 	if pause_menu.has_signal(&"manual_save_requested"):
 		pause_menu.connect(&"manual_save_requested", _save_current_progress)
 
+	var world_map: CanvasLayer = WORLD_MAP_SCENE.instantiate() as CanvasLayer
+	add_child(world_map)
+
+	GameManager.current_region_id = "geada_rubra"
+	GameManager.unlock_region("geada_rubra")
 	_apply_pending_save()
+	EventBus.region_changed.emit("geada_rubra", "Geada Rubra")
 	EventBus.score_changed.emit(GameManager.score)
 	EventBus.music_requested.emit(BGM_EXPLORE, 0.8)
 	EventBus.ambience_requested.emit(AMB_BLIZZARD, 1.0)
@@ -156,6 +165,15 @@ func _spawn_entities() -> void:
 	checkpoint.position = Vector2(442.0, 412.0)
 	checkpoint.save_triggered.connect(_save_current_progress)
 	_ysort.add_child(checkpoint)
+
+	var warp: WarpPortal = WARP_SCENE.instantiate() as WarpPortal
+	warp.position = Vector2(368.0, 474.0)
+	warp.requires_act1_done = true
+	_ysort.add_child(warp)
+
+	var forge: ForgeAnvil = FORGE_SCENE.instantiate() as ForgeAnvil
+	forge.position = Vector2(246.0, 416.0)
+	_ysort.add_child(forge)
 
 	var wall: WordWall = WORD_WALL_SCENE.instantiate() as WordWall
 	wall.position = WORD_WALL_POS
@@ -267,15 +285,9 @@ func _apply_pending_save() -> void:
 func _save_current_progress() -> void:
 	if _player == null:
 		return
-	var payload: Dictionary = {
-		"style_id": GameManager.selected_style_id,
-		"player_hp": _player.health_component.current_hp,
-		"score": GameManager.score,
-		"pos_x": _player.position.x,
-		"pos_y": _player.position.y,
-		"rune_word_learned": GameManager.rune_word_learned,
-		"dragon_repelled": GameManager.dragon_repelled,
-	}
+	var payload: Dictionary = GameManager.build_save_payload(
+		_player.health_component.current_hp, _player.position
+	)
 	var ok: bool = SaveManager.save_slot(0, payload)
 	if ok:
 		EventBus.save_notification_requested.emit(

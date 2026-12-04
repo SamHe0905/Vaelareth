@@ -2,7 +2,7 @@ extends Node
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_DIR: String = "user://saves"
-const SCHEMA_VERSION: int = 1
+const SCHEMA_VERSION: int = 2
 
 var _config: ConfigFile = ConfigFile.new()
 
@@ -113,10 +113,32 @@ func _migrate_schema(envelope: Dictionary) -> Dictionary:
 	var data: Dictionary = raw_data as Dictionary if raw_data is Dictionary else {}
 	if version < 1:
 		version = 1
+	if version < 2:
+		if not data.has("current_region_id"):
+			data["current_region_id"] = "geada_rubra"
+		if not data.has("weapon_tier"):
+			data["weapon_tier"] = 0
+		if not data.has("faction_id"):
+			data["faction_id"] = ""
+		if not data.has("vesper_fate"):
+			data["vesper_fate"] = ""
+		if not data.has("solvyrn_fate"):
+			data["solvyrn_fate"] = ""
+		if not data.has("story_flags"):
+			data["story_flags"] = {}
+		if not data.has("unlocked_regions"):
+			data["unlocked_regions"] = ["geada_rubra"]
+		version = 2
 	if data.has("score"):
 		data["score"] = int(data.get("score", 0))
 	if data.has("player_hp"):
 		data["player_hp"] = int(data.get("player_hp", 100))
+	if data.has("weapon_tier"):
+		data["weapon_tier"] = clampi(int(data.get("weapon_tier", 0)), 0, 3)
+	if not (data.get("story_flags", {}) is Dictionary):
+		data["story_flags"] = {}
+	if not (data.get("unlocked_regions", []) is Array):
+		data["unlocked_regions"] = ["geada_rubra"]
 	envelope["schema_version"] = version
 	envelope["data"] = data
 	return envelope

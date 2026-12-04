@@ -1,10 +1,11 @@
 extends Node
 
-enum GameState { BOOT, MAIN_MENU, PLAYING, DIALOGUE, PAUSED, GAME_OVER }
+enum GameState { BOOT, MAIN_MENU, PLAYING, DIALOGUE, PAUSED, GAME_OVER, WORLD_MAP }
 
 const MAIN_MENU_SCENE: String = "res://src/ui/main_menu.tscn"
 const ACT1_SCENE: String = "res://src/world/geada_rubra_level.tscn"
 const GAME_OVER_SCENE: String = "res://src/ui/game_over.tscn"
+const EPILOGUE_SCENE: String = "res://src/ui/epilogue_screen.tscn"
 const CRT_SHADER_PATH: String = "res://src/shaders/crt.gdshader"
 const TRANSITION_SHADER_PATH: String = "res://src/shaders/pixelate_transition.gdshader"
 
@@ -13,6 +14,13 @@ var selected_style_id: String = "espadachim_arcano"
 var score: int = 0
 var rune_word_learned: bool = false
 var dragon_repelled: bool = false
+var current_region_id: String = "geada_rubra"
+var weapon_tier: int = 0
+var faction_id: String = ""
+var vesper_fate: String = ""
+var solvyrn_fate: String = ""
+var story_flags: Dictionary = {}
+var unlocked_regions: Array[String] = ["geada_rubra"]
 var pending_save_data: Dictionary = {}
 
 var _is_transitioning: bool = false
@@ -99,6 +107,13 @@ func reset_run(style_id: String = "") -> void:
 	score = 0
 	rune_word_learned = false
 	dragon_repelled = false
+	current_region_id = "geada_rubra"
+	weapon_tier = 0
+	faction_id = ""
+	vesper_fate = ""
+	solvyrn_fate = ""
+	story_flags = {}
+	unlocked_regions = ["geada_rubra"]
 	pending_save_data = {}
 
 
@@ -114,12 +129,129 @@ func continue_saved_game() -> void:
 		return
 	var raw_data: Variant = loaded.get("data", {})
 	var data: Dictionary = raw_data as Dictionary if raw_data is Dictionary else {}
+	apply_save_payload(data)
+	pending_save_data = data
+	var target_scene: String = CampaignRegistry.get_region_scene(current_region_id)
+	change_scene(target_scene, GameState.PLAYING)
+
+
+func set_flag(flag_name: String, value: bool = true) -> void:
+	story_flags[flag_name] = value
+	EventBus.story_flag_changed.emit(flag_name, value)
+
+
+func get_flag(flag_name: String) -> bool:
+	return bool(story_flags.get(flag_name, false))
+
+
+func unlock_region(region_id: String) -> void:
+	if not unlocked_regions.has(region_id):
+		unlocked_regions.append(region_id)
+
+
+func is_region_unlocked(region_id: String) -> bool:
+	return unlocked_regions.has(region_id)
+
+
+func travel_to_region(region_id: String) -> void:
+	if not is_region_unlocked(region_id):
+		return
+	current_region_id = region_id
+	pending_save_data = {}
+	var target_scene: String = CampaignRegistry.get_region_scene(region_id)
+	change_scene(target_scene, GameState.PLAYING)
+
+
+func set_faction(new_faction_id: String) -> void:
+	if not CampaignRegistry.FACTIONS.has(new_faction_id):
+		return
+	faction_id = new_faction_id
+	set_flag("faction_chosen", true)
+	EventBus.faction_changed.emit(faction_id)
+
+
+func try_upgrade_weapon() -> Dictionary:
+	var next_tier: Dictionary = CampaignRegistry.get_next_weapon_tier(weapon_tier)
+	if next_tier.is_empty():
+		return {"ok": false, "reason": "max", "tier": CampaignRegistry.get_weapon_tier(weapon_tier)}
+	var cost: int = int(next_tier.get("cost", 999))
+	if score < cost:
+		return {"ok": false, "reason": "cost", "tier": next_tier}
+	score -= cost
+	weapon_tier = int(next_tier.get("index", weapon_tier + 1))
+	EventBus.score_changed.emit(score)
+	EventBus.weapon_upgraded.emit(weapon_tier, str(next_tier.get("name", "")))
+	return {"ok": true, "reason": "upgraded", "tier": next_tier}
+
+
+func get_syllable_count() -> int:
+	var count: int = 0
+	for k: String in ["syllable_1", "syllable_2", "syllable_3"]:
+		if get_flag(k):
+			count += 1
+	return count
+
+
+func get_bm3_profile() -> Dictionary:
+	var info: Dictionary = CampaignRegistry.get_faction_info(faction_id)
+	var dur: float = float(info.get("bm3_duration", 12.0))
+	var dmg_mult: float = float(info.get("bm3_dmg_mult", 1.0))
+	var regen: float = float(info.get("bm3_regen", 0.0))
+	var col: Color = info.get("color", Color(1.0, 0.84, 0.28, 1.0)) as Color
+	if get_flag("solvyrn_met"):
+		dur += 2.5
+		dmg_mult += 0.12
+	return {
+		"color": col,
+		"duration": dur,
+		"dmg_mult": dmg_mult,
+		"regen": regen,
+	}
+
+
+func build_save_payload(player_hp: int, player_pos: Vector2) -> Dictionary:
+	var region_list: Array[String] = []
+	for r_id: String in unlocked_regions:
+		region_list.append(r_id)
+	return {
+		"style_id": selected_style_id,
+		"player_hp": player_hp,
+		"score": score,
+		"pos_x": player_pos.x,
+		"pos_y": player_pos.y,
+		"rune_word_learned": rune_word_learned,
+		"dragon_repelled": dragon_repelled,
+		"current_region_id": current_region_id,
+		"weapon_tier": weapon_tier,
+		"faction_id": faction_id,
+		"vesper_fate": vesper_fate,
+		"solvyrn_fate": solvyrn_fate,
+		"story_flags": story_flags.duplicate(true),
+		"unlocked_regions": region_list,
+	}
+
+
+func apply_save_payload(data: Dictionary) -> void:
 	selected_style_id = str(data.get("style_id", "espadachim_arcano"))
 	score = int(data.get("score", 0))
 	rune_word_learned = bool(data.get("rune_word_learned", false))
 	dragon_repelled = bool(data.get("dragon_repelled", false))
-	pending_save_data = data
-	change_scene(ACT1_SCENE, GameState.PLAYING)
+	current_region_id = str(data.get("current_region_id", "geada_rubra"))
+	weapon_tier = clampi(int(data.get("weapon_tier", 0)), 0, 3)
+	faction_id = str(data.get("faction_id", ""))
+	vesper_fate = str(data.get("vesper_fate", ""))
+	solvyrn_fate = str(data.get("solvyrn_fate", ""))
+	var raw_flags: Variant = data.get("story_flags", {})
+	story_flags = (raw_flags as Dictionary).duplicate(true) if raw_flags is Dictionary else {}
+	unlocked_regions = []
+	var raw_regions: Variant = data.get("unlocked_regions", ["geada_rubra"])
+	if raw_regions is Array:
+		for item: Variant in (raw_regions as Array):
+			var rid: String = str(item)
+			if not rid.is_empty() and not unlocked_regions.has(rid):
+				unlocked_regions.append(rid)
+	if not unlocked_regions.has("geada_rubra"):
+		unlocked_regions.insert(0, "geada_rubra")
 
 
 func set_state(new_state: GameState) -> void:
