@@ -209,10 +209,10 @@ func _build_ui() -> void:
 	UiStyleHelper.style_label(_objective_label, 7, UiStyleHelper.COL_TEXT)
 	obj_v.add_child(_objective_label)
 
-	# Boss HP Bar (top-center)
+	# Boss HP Bar (bottom-center, classic Souls/SNES style so arena & dragon stay clear)
 	_boss_box = PanelContainer.new()
-	_boss_box.position = Vector2(120.0, 56.0)
-	_boss_box.custom_minimum_size = Vector2(240.0, 26.0)
+	_boss_box.position = Vector2(110.0, 224.0)
+	_boss_box.custom_minimum_size = Vector2(260.0, 26.0)
 	_boss_box.focus_mode = Control.FOCUS_NONE
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_box.visible = false
@@ -260,14 +260,12 @@ func _build_ui() -> void:
 	UiStyleHelper.style_label(_banner_sub, 8, UiStyleHelper.COL_TEXT)
 	ban_v.add_child(_banner_sub)
 
-	# Compact bottom key hint
+	# Compact bottom key hint (centered inside 480px viewport with safe margins)
 	var hint: Label = Label.new()
-	hint.text = (
-		"WASD Mover | J/Espaco Combo | K/Shift Dash | "
-		+ "L/Q 3o Despertar | E Interagir | Esc Pausa"
-	)
-	hint.position = Vector2(0.0, 257.0)
-	hint.size = Vector2(480.0, 12.0)
+	hint.text = "WASD Mover | J/Espaco Combo | K Dash | L/Q BM3 | E Interagir | Esc Pausa"
+	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.offset_top = -13.0
+	hint.offset_bottom = -1.0
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyleHelper.style_label(hint, 7, Color(0.80, 0.88, 0.96, 0.86))
 	hint.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
