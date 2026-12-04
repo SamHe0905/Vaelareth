@@ -23,12 +23,14 @@ var _focus_guard: UiFocusGuard
 var _logo_rect: TextureRect
 var _options_panel: OptionsPanel
 var _prologue_modal: PrologueIntroModal
+var _save_slot_modal: SaveSlotModal
 var _style_btn: Button
 var _style_name_lbl: Label
 var _style_desc: Label
 var _sprite_preview: TextureRect
 var _new_game_btn: Button
 var _continue_btn: Button
+var _boss_rush_btn: Button
 var _options_btn: Button
 var _quit_btn: Button
 
@@ -93,18 +95,20 @@ func _build_ui() -> void:
 
 	# Bottom-left sleek floating JRPG command list (NO bulky outer box!)
 	var cmd_vbox: VBoxContainer = VBoxContainer.new()
-	cmd_vbox.position = Vector2(20.0, 132.0)
-	cmd_vbox.custom_minimum_size = Vector2(204.0, 114.0)
-	cmd_vbox.add_theme_constant_override(&"separation", 4)
+	cmd_vbox.position = Vector2(20.0, 122.0)
+	cmd_vbox.custom_minimum_size = Vector2(214.0, 128.0)
+	cmd_vbox.add_theme_constant_override(&"separation", 3)
 	add_child(cmd_vbox)
 
 	_new_game_btn = _make_cmd("NOVO JOGO — PROLOGO", _on_new_game_pressed)
-	_continue_btn = _make_cmd("CONTINUAR (SLOT 0)", _on_continue_pressed)
+	_continue_btn = _make_cmd("CARREGAR (3 SLOTS)", _on_continue_pressed)
+	_boss_rush_btn = _make_cmd("ARENA BOSS RUSH", _on_boss_rush_pressed)
 	_style_btn = _make_cmd("ESTILO: ESPADACHIM", _on_cycle_style_pressed)
 	_options_btn = _make_cmd("OPCOES", _on_options_pressed)
 	_quit_btn = _make_cmd("SAIR", _on_quit_pressed)
 	cmd_vbox.add_child(_new_game_btn)
 	cmd_vbox.add_child(_continue_btn)
+	cmd_vbox.add_child(_boss_rush_btn)
 	cmd_vbox.add_child(_style_btn)
 	cmd_vbox.add_child(_options_btn)
 	cmd_vbox.add_child(_quit_btn)
@@ -157,8 +161,8 @@ func _build_ui() -> void:
 	# Ultra-clean centered bottom footer
 	var footer: Label = Label.new()
 	footer.text = (
-		"WASD: MOVER | J: COMBO | K: DASH | U/I: SKILLS | "
-		+ "L/Q: BM3 | TAB: GRIMORIO | E: INTERAGIR | F11: FULL"
+		"WASD: MOVER | J: COMBO/CARREGAR | F: PARRY | H: FRASCO | "
+		+ "K: DASH | U/I: SKILLS | L: BM3 | TAB: GRIMORIO"
 	)
 	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_top = -13.0
@@ -188,6 +192,16 @@ func _build_ui() -> void:
 	_prologue_modal.campaign_confirmed.connect(_on_campaign_confirmed)
 	add_child(_prologue_modal)
 
+	_save_slot_modal = SaveSlotModal.new()
+	_save_slot_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_save_slot_modal.offset_left = -156.0
+	_save_slot_modal.offset_right = 156.0
+	_save_slot_modal.offset_top = -78.0
+	_save_slot_modal.offset_bottom = 78.0
+	_save_slot_modal.slot_chosen.connect(_on_save_slot_chosen)
+	_save_slot_modal.dismissed.connect(_on_save_modal_dismissed)
+	add_child(_save_slot_modal)
+
 	_update_style_display()
 
 
@@ -201,10 +215,14 @@ func _make_cmd(label: String, callback: Callable) -> Button:
 
 
 func _refresh_buttons() -> void:
-	_continue_btn.disabled = not SaveManager.has_slot(0)
+	var has_any: bool = (
+		SaveManager.has_slot(0) or SaveManager.has_slot(1) or SaveManager.has_slot(2)
+	)
+	_continue_btn.disabled = not has_any
 	var list: Array[Control] = [
 		_new_game_btn,
 		_continue_btn,
+		_boss_rush_btn,
 		_style_btn,
 		_options_btn,
 		_quit_btn,
@@ -245,7 +263,23 @@ func _on_campaign_confirmed(origin_traits: Array[String]) -> void:
 
 func _on_continue_pressed() -> void:
 	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
-	GameManager.continue_saved_game()
+	_focus_guard.set_active(false)
+	_save_slot_modal.open_modal(false)
+
+
+func _on_save_slot_chosen(slot_idx: int) -> void:
+	GameManager.continue_saved_game(slot_idx)
+
+
+func _on_save_modal_dismissed() -> void:
+	_focus_guard.set_active(true)
+	_continue_btn.grab_focus.call_deferred()
+
+
+func _on_boss_rush_pressed() -> void:
+	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
+	GameManager.selected_style_id = STYLES[_style_idx].style_id
+	GameManager.start_boss_rush()
 
 
 func _on_cycle_style_pressed() -> void:

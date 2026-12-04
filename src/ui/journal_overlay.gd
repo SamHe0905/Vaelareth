@@ -46,7 +46,7 @@ func open_journal(initial_tab: int = 0) -> void:
 	if visible:
 		close_journal()
 		return
-	_tab_idx = clampi(initial_tab, 0, 3)
+	_tab_idx = clampi(initial_tab, 0, 4)
 	_selected_id = ""
 	visible = true
 	GameManager.set_state(GameManager.GameState.JOURNAL)
@@ -103,7 +103,7 @@ func _build_ui() -> void:
 	var tab_row: HBoxContainer = HBoxContainer.new()
 	tab_row.add_theme_constant_override(&"separation", 4)
 	main_v.add_child(tab_row)
-	var tab_names: Array[String] = ["SKILLS", "TRACOS", "MISSOES & ATOS", "ELENCO & LORE"]
+	var tab_names: Array[String] = ["SKILLS", "TRACOS", "RELIQUIAS", "MISSOES", "LORE"]
 	for i: int in range(tab_names.size()):
 		var tb: Button = Button.new()
 		tb.text = tab_names[i]
@@ -165,7 +165,7 @@ func _build_ui() -> void:
 
 func _select_tab(idx: int) -> void:
 	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
-	_tab_idx = clampi(idx, 0, 3)
+	_tab_idx = clampi(idx, 0, 4)
 	_selected_id = ""
 	_refresh_view()
 
@@ -204,6 +204,8 @@ func _refresh_view() -> void:
 	elif _tab_idx == 1:
 		_populate_traits_list(focusables)
 	elif _tab_idx == 2:
+		_populate_relics_list(focusables)
+	elif _tab_idx == 3:
 		_populate_quests_list(focusables)
 	else:
 		_populate_codex_list(focusables)
@@ -327,9 +329,57 @@ func _render_detail_panel(focusables: Array[Control]) -> void:
 	elif _tab_idx == 1:
 		_render_trait_detail(focusables)
 	elif _tab_idx == 2:
+		_render_relic_detail(focusables)
+	elif _tab_idx == 3:
 		_render_quest_detail(focusables)
 	else:
 		_render_codex_detail()
+
+
+func _populate_relics_list(focusables: Array[Control]) -> void:
+	var prog: PlayerProgression = GameManager.progression
+	for r: Dictionary in RelicRegistry.get_all_relics():
+		var rid: String = str(r.get("id", ""))
+		if _selected_id.is_empty():
+			_selected_id = rid
+		var prefix: String = "[X] "
+		if prog.equipped_relics.has(rid):
+			prefix = "[ON] "
+		elif prog.unlocked_relics.has(rid):
+			prefix = "[ ] "
+		var b: Button = _make_list_btn(
+			prefix + str(r.get("name", "")), _on_item_selected.bind(rid)
+		)
+		focusables.append(b)
+
+
+func _render_relic_detail(focusables: Array[Control]) -> void:
+	var r: Dictionary = RelicRegistry.get_relic(_selected_id)
+	if r.is_empty():
+		return
+	var prog: PlayerProgression = GameManager.progression
+	var rid: String = str(r.get("id", ""))
+	var owned: bool = prog.unlocked_relics.has(rid)
+	var eq: bool = prog.equipped_relics.has(rid)
+	_detail_title.text = str(r.get("name", "")).to_upper()
+	_detail_meta.text = "RELIQUIA (%d/2 EQUIPADAS) | ORIGEM: %s" % [
+		prog.equipped_relics.size(), str(r.get("source", ""))
+	]
+	_detail_body.text = "%s\n\nStatus: %s" % [
+		str(r.get("desc", "")),
+		"EQUIPADA" if eq else ("DESBLOQUEADA" if owned else "BLOQUEADA — Explore ou visite o Mercador"),
+	]
+	if owned:
+		var btn: Button = _make_action_btn(
+			"DESEQUIPAR" if eq else "EQUIPAR RELIQUIA", _on_toggle_relic.bind(rid)
+		)
+		focusables.append(btn)
+
+
+func _on_toggle_relic(relic_id: String) -> void:
+	if GameManager.progression.toggle_equip_relic(relic_id):
+		EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
+		_refresh_view()
 
 
 func _render_skill_detail(focusables: Array[Control]) -> void:

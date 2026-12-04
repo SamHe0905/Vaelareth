@@ -52,6 +52,7 @@ func _activate_checkpoint() -> void:
 	EventBus.sfx_requested.emit(SFX_SAVE, 0.0)
 	if _player_ref != null:
 		_player_ref.health_component.heal(_player_ref.health_component.max_hp)
+	GameManager.progression.refill_flask()
 	save_triggered.emit()
 
 

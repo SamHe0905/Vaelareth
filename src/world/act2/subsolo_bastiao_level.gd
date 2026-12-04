@@ -175,5 +175,6 @@ func _on_npc_interacted(npc_id: String) -> void:
 
 func _complete_subsolo() -> void:
 	GameManager.set_flag("subsolo_done", true)
+	GameManager.progression.unlock_relic("chip_tanque04", true)
 	GameManager.progression.complete_quest("q07", GameManager.story_flags)
 	_refresh_objective()

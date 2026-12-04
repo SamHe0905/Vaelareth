@@ -30,12 +30,15 @@ const SFX_BLAST: AudioStream = preload("res://src/assets/sfx/sfx_eclipse_blast.w
 
 var anchor_pos: Vector2 = Vector2.ZERO
 var phase: int = 1
+var stagger_timer: float = 0.0
 
 var _time: float = 0.0
 var _attack_timer: float = 1.8
 var _strike_timer: float = 3.0
+var _special_timer: float = 4.6
 var _dash_timer: float = 0.0
 var _dash_target: Vector2 = Vector2.ZERO
+var _lorian_eclipse_form: bool = false
 var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
 var _defeated: bool = false
@@ -51,10 +54,12 @@ var _defeated: bool = false
 func _ready() -> void:
 	anchor_pos = global_position
 	z_index = 3 if is_flying else 0
+	var ng_mult_hp: float = 1.0 + float(GameManager.ng_plus_cycle) * 0.35
+	var ng_mult_atk: float = 1.0 + float(GameManager.ng_plus_cycle) * 0.20
 	var st: EntityStats = EntityStats.new()
 	st.display_name = display_name
-	st.max_hp = max_hp_value
-	st.attack_damage = attack_damage
+	st.max_hp = int(roundf(float(max_hp_value) * ng_mult_hp))
+	st.attack_damage = int(roundf(float(attack_damage) * ng_mult_atk))
 	st.move_speed = move_speed
 	st.knockback_force = 150.0
 	st.invuln_duration = 0.14
@@ -105,7 +110,20 @@ func _physics_process(delta: float) -> void:
 	if _defeated or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
 
+	if stagger_timer > 0.0:
+		stagger_timer = maxf(0.0, stagger_timer - delta)
+		body_sprite.modulate = Color(1.0, 0.90, 0.45, 1.0)
+		if stagger_timer <= 0.0:
+			body_sprite.modulate = Color.WHITE
+			hitbox.activate(health_component.stats.attack_damage, 150.0)
+		return
+
 	EventBus.objective_target_changed.emit(global_position, true)
+
+	_special_timer -= delta
+	if _special_timer <= 0.0:
+		_special_timer = 3.8 if phase >= 2 else 5.2
+		_trigger_unique_signature()
 
 	if phase >= 2:
 		_strike_timer -= delta
@@ -133,6 +151,64 @@ func _physics_process(delta: float) -> void:
 			_dash_target = player.global_position + Vector2(0.0, -22.0)
 			_dash_timer = 0.72
 			body_sprite.flip_h = (player.global_position.x < global_position.x)
+
+
+func apply_stagger(duration: float = 2.6) -> void:
+	if _defeated:
+		return
+	stagger_timer = maxf(stagger_timer, duration)
+	_dash_timer = 0.0
+	hitbox.deactivate()
+	EventBus.damage_number_requested.emit(
+		global_position + Vector2(0.0, -34.0), "STAGGER!", Color(1.0, 0.88, 0.30, 1.0), true
+	)
+	EventBus.impact_ring_requested.emit(global_position, Color(1.0, 0.88, 0.30, 1.0), 1.7)
+	EventBus.boss_staggered.emit(display_name, duration)
+
+
+func _trigger_unique_signature() -> void:
+	var player: Node2D = _find_player()
+	if player == null or get_parent() == null:
+		return
+	if boss_id.contains("golem") or boss_id.contains("automaton"):
+		_fire_radial_ring(8 if phase >= 2 else 6, 118.0)
+		EventBus.camera_shake_requested.emit(4.5, 0.28)
+		EventBus.impact_ring_requested.emit(global_position, aura_color, 1.9)
+	elif boss_id.contains("vaelor"):
+		var side: float = -76.0 if player.global_position.x > 384.0 else 76.0
+		var blink_pos: Vector2 = Vector2(
+			clampf(player.global_position.x + side, 110.0, 658.0),
+			clampf(player.global_position.y - 12.0, 96.0, 420.0)
+		)
+		EventBus.hit_burst_requested.emit(global_position, aura_color, 12)
+		global_position = blink_pos
+		EventBus.impact_ring_requested.emit(global_position, aura_color, 1.35)
+		_fire_projectile_fan()
+	elif boss_id.contains("lorian"):
+		_lorian_eclipse_form = not _lorian_eclipse_form
+		bolt_tint = (
+			Color(0.84, 0.34, 1.0, 1.0) if _lorian_eclipse_form else Color(1.0, 0.86, 0.36, 1.0)
+		)
+		if _flash_mat != null:
+			_flash_mat.set_shader_parameter(&"aura_color", bolt_tint)
+			_flash_mat.set_shader_parameter(&"aura_amount", 0.72)
+		_fire_radial_ring(10 if _lorian_eclipse_form else 6, 128.0)
+	elif boss_id.contains("valkharon"):
+		_fire_radial_ring(10 if phase >= 2 else 8, 134.0)
+		_spawn_ground_strikes()
+
+
+func _fire_radial_ring(count: int, spd: float) -> void:
+	var origin: Vector2 = global_position + Vector2(0.0, -6.0)
+	for i: int in range(count):
+		var ang: float = (TAU / float(maxi(1, count))) * float(i) + _time * 0.4
+		var bolt: FrostBolt = BOLT_SCENE.instantiate() as FrostBolt
+		if bolt != null:
+			bolt.global_position = origin
+			bolt.direction = Vector2(cos(ang), sin(ang))
+			bolt.speed = spd
+			bolt.modulate = bolt_tint
+			get_parent().add_child(bolt)
 
 
 func _enter_phase(next_phase: int) -> void:
@@ -235,7 +311,10 @@ func _on_health_changed(current: int, max_hp: int) -> void:
 
 
 func _on_damaged(amount: int, _kb: Vector2) -> void:
-	if damage_reduction > 0.0 and not health_component.is_dead:
+	if stagger_timer > 0.0 and not health_component.is_dead:
+		var bonus_dmg: int = maxi(1, int(roundf(float(amount) * 0.50)))
+		health_component.set_current_hp(maxi(1, health_component.current_hp - bonus_dmg))
+	elif damage_reduction > 0.0 and not health_component.is_dead:
 		var refund: int = int(roundf(float(amount) * clampf(damage_reduction, 0.0, 0.45)))
 		if refund > 0:
 			health_component.set_current_hp(

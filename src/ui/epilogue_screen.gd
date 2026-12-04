@@ -14,10 +14,14 @@ var _body_lbl: Label
 var _portrait_rect: TextureRect
 var _progress_lbl: Label
 var _next_btn: Button
+var _ngp_btn: Button
+var _rush_btn: Button
 var _menu_btn: Button
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		GameManager.mark_campaign_cleared()
 	_focus_guard = UiFocusGuard.new()
 	add_child(_focus_guard)
 	_slides = build_epilogue_slides(
@@ -113,13 +117,14 @@ static func build_epilogue_slides(
 		trait_names.append(TraitRegistry.get_trait_tag(tid))
 	var traits_line: String = ", ".join(trait_names) if not trait_names.is_empty() else "Padrao"
 	var mastery_body: String = (
-		"Nivel Alcancado: %d  |  Skills Desbloqueadas: %d/18\n"
+		"Nivel Alcancado: %d  |  Skills: %d/18  |  Reliquias: %d/10\n"
 		+ "Tracos Ativos: %s\n"
 		+ "Codice de Lore: %d/24  |  Cacadas de Elite: %d/9\n"
-		+ "Zonas Exploradas: %d/15"
+		+ "Zonas Exploradas: %d/19"
 	) % [
 		prog.level,
 		prog.unlocked_skills.size(),
+		prog.unlocked_relics.size(),
 		traits_line,
 		prog.unlocked_codex.size(),
 		prog.defeated_elites.size(),
@@ -248,25 +253,39 @@ func _build_ui() -> void:
 	text_v.add_child(_progress_lbl)
 
 	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.position = Vector2(120.0, 232.0)
-	btn_row.custom_minimum_size = Vector2(240.0, 26.0)
+	btn_row.position = Vector2(36.0, 232.0)
+	btn_row.custom_minimum_size = Vector2(408.0, 26.0)
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override(&"separation", 10)
+	btn_row.add_theme_constant_override(&"separation", 8)
 	add_child(btn_row)
 
 	_next_btn = Button.new()
 	_next_btn.text = "PROXIMO EPILOGO >"
-	UiStyleHelper.style_button(_next_btn, 8)
+	UiStyleHelper.style_button(_next_btn, 7)
 	_next_btn.pressed.connect(_on_next_pressed)
 	btn_row.add_child(_next_btn)
 
+	_ngp_btn = Button.new()
+	_ngp_btn.text = "NEW GAME+"
+	UiStyleHelper.style_button(_ngp_btn, 7)
+	_ngp_btn.pressed.connect(_on_ng_plus_pressed)
+	_ngp_btn.visible = false
+	btn_row.add_child(_ngp_btn)
+
+	_rush_btn = Button.new()
+	_rush_btn.text = "BOSS RUSH"
+	UiStyleHelper.style_button(_rush_btn, 7)
+	_rush_btn.pressed.connect(_on_boss_rush_pressed)
+	_rush_btn.visible = false
+	btn_row.add_child(_rush_btn)
+
 	_menu_btn = Button.new()
 	_menu_btn.text = "MENU PRINCIPAL"
-	UiStyleHelper.style_button(_menu_btn, 8)
+	UiStyleHelper.style_button(_menu_btn, 7)
 	_menu_btn.pressed.connect(_on_menu_pressed)
 	btn_row.add_child(_menu_btn)
 
-	var btns: Array[Control] = [_next_btn, _menu_btn]
+	var btns: Array[Control] = [_next_btn, _ngp_btn, _rush_btn, _menu_btn]
 	_focus_guard.bind_vertical_cycle(btns)
 
 
@@ -279,9 +298,12 @@ func _render_slide() -> void:
 	var path: String = "res://src/assets/portraits/portrait_%s.png" % p_key
 	if ResourceLoader.exists(path):
 		_portrait_rect.texture = load(path) as Texture2D
-	_next_btn.visible = (_slide_idx < _slides.size() - 1)
-	if not _next_btn.visible:
-		_menu_btn.grab_focus.call_deferred()
+	var is_last: bool = (_slide_idx >= _slides.size() - 1)
+	_next_btn.visible = not is_last
+	_ngp_btn.visible = is_last
+	_rush_btn.visible = is_last
+	if is_last:
+		_ngp_btn.grab_focus.call_deferred()
 
 
 func _on_next_pressed() -> void:
@@ -289,6 +311,16 @@ func _on_next_pressed() -> void:
 	if _slide_idx < _slides.size() - 1:
 		_slide_idx += 1
 		_render_slide()
+
+
+func _on_ng_plus_pressed() -> void:
+	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
+	GameManager.start_new_game_plus()
+
+
+func _on_boss_rush_pressed() -> void:
+	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
+	GameManager.start_boss_rush()
 
 
 func _on_menu_pressed() -> void:

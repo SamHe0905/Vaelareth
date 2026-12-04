@@ -69,9 +69,11 @@ func _ready() -> void:
 	collision_mask = 1 | 4
 	home_position = global_position
 	health_component.apply_stats(STATS_RES, false)
-	if custom_max_hp > 0:
-		health_component.max_hp = custom_max_hp
-		health_component.set_current_hp(custom_max_hp)
+	var base_hp: int = custom_max_hp if custom_max_hp > 0 else health_component.max_hp
+	if GameManager.ng_plus_cycle > 0:
+		base_hp = int(roundf(float(base_hp) * (1.0 + float(GameManager.ng_plus_cycle) * 0.35)))
+	health_component.max_hp = base_hp
+	health_component.set_current_hp(base_hp)
 
 	_build_ground_shadow()
 	var resolved_tex: Texture2D = _resolve_anim_texture(custom_texture)
@@ -91,7 +93,10 @@ func _ready() -> void:
 	hitbox.collision_layer = 32
 	hitbox.collision_mask = 0
 	hitbox.one_shot_per_activation = false
-	hitbox.damage = custom_damage if custom_damage > 0 else STATS_RES.attack_damage
+	var base_dmg: int = custom_damage if custom_damage > 0 else STATS_RES.attack_damage
+	if GameManager.ng_plus_cycle > 0:
+		base_dmg = int(roundf(float(base_dmg) * (1.0 + float(GameManager.ng_plus_cycle) * 0.20)))
+	hitbox.damage = base_dmg
 	hitbox.knockback_force = STATS_RES.knockback_force
 
 	hurtbox.collision_layer = 64

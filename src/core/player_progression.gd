@@ -17,6 +17,11 @@ var tracked_quest_id: String = ""
 var unlocked_codex: Array[String] = []
 var affinities: Dictionary = {}
 var defeated_elites: Array[String] = []
+var unlocked_relics: Array[String] = []
+var equipped_relics: Array[String] = []
+var flask_charges: int = 3
+var flask_max_charges: int = 3
+var flask_level: int = 1
 var playtime_sec: float = 0.0
 
 
@@ -60,6 +65,11 @@ func reset_for_style(style_id: String, origin_traits: Array[String] = []) -> voi
 		"caldris": 10,
 	}
 	defeated_elites = []
+	unlocked_relics = []
+	equipped_relics = []
+	flask_max_charges = 3
+	flask_level = 1
+	flask_charges = 3
 	playtime_sec = 0.0
 
 
@@ -272,7 +282,81 @@ func get_affinity(char_id: String) -> int:
 
 
 func get_combat_modifiers() -> Dictionary:
-	return TraitRegistry.compute_modifiers(equipped_traits, unlocked_skills, level)
+	var mods: Dictionary = TraitRegistry.compute_modifiers(equipped_traits, unlocked_skills, level)
+	RelicRegistry.apply_relic_modifiers(equipped_relics, mods)
+	return mods
+
+
+func get_max_flask_charges() -> int:
+	var mods: Dictionary = get_combat_modifiers()
+	return maxi(1, flask_max_charges + int(roundf(float(mods.get("flask_max_flat", 0.0)))))
+
+
+func refill_flask() -> void:
+	var max_c: int = get_max_flask_charges()
+	flask_charges = max_c
+	EventBus.flask_changed.emit(flask_charges, max_c)
+
+
+func upgrade_flask() -> bool:
+	if flask_level >= 4:
+		return false
+	flask_level += 1
+	flask_max_charges += 1
+	refill_flask()
+	return true
+
+
+func unlock_relic(relic_id: String, show_banner: bool = true) -> bool:
+	var info: Dictionary = RelicRegistry.get_relic(relic_id)
+	if info.is_empty() or unlocked_relics.has(relic_id):
+		return false
+	unlocked_relics.append(relic_id)
+	if equipped_relics.size() < 2:
+		equipped_relics.append(relic_id)
+	refill_flask()
+	EventBus.relics_changed.emit()
+	if show_banner:
+		EventBus.banner_requested.emit(
+			"RELIQUIA OBTIDA: " + str(info.get("name", "")).to_upper(),
+			str(info.get("desc", "")),
+			3.4
+		)
+	return true
+
+
+func toggle_equip_relic(relic_id: String) -> bool:
+	if not unlocked_relics.has(relic_id):
+		return false
+	if equipped_relics.has(relic_id):
+		equipped_relics.erase(relic_id)
+		EventBus.relics_changed.emit()
+		EventBus.flask_changed.emit(
+			mini(flask_charges, get_max_flask_charges()), get_max_flask_charges()
+		)
+		return true
+	if equipped_relics.size() >= 2:
+		equipped_relics.pop_front()
+	equipped_relics.append(relic_id)
+	EventBus.relics_changed.emit()
+	EventBus.flask_changed.emit(flask_charges, get_max_flask_charges())
+	return true
+
+
+func respec_skills(style_id: String) -> int:
+	var starter: String = SkillRegistry.get_starter_skill_for_style(style_id)
+	var refunded: int = 0
+	for sid: String in unlocked_skills:
+		if sid != starter:
+			var info: Dictionary = SkillRegistry.get_skill(sid)
+			refunded += int(info.get("sp_cost", 1))
+	unlocked_skills = [starter]
+	equipped_active_skills = [starter, ""]
+	skill_points += refunded
+	EventBus.skill_unlocked.emit(starter)
+	EventBus.player_xp_changed.emit(xp, xp_for_next_level(level), level, skill_points)
+	EventBus.skills_equipped_changed.emit(starter, "")
+	return refunded
 
 
 func to_dict() -> Dictionary:
@@ -290,6 +374,11 @@ func to_dict() -> Dictionary:
 		"unlocked_codex": unlocked_codex.duplicate(),
 		"affinities": affinities.duplicate(true),
 		"defeated_elites": defeated_elites.duplicate(),
+		"unlocked_relics": unlocked_relics.duplicate(),
+		"equipped_relics": equipped_relics.duplicate(),
+		"flask_charges": flask_charges,
+		"flask_max_charges": flask_max_charges,
+		"flask_level": flask_level,
 		"playtime_sec": playtime_sec,
 	}
 
@@ -317,6 +406,11 @@ func from_dict(data: Dictionary, style_id: String) -> void:
 		for k: Variant in (raw_aff as Dictionary).keys():
 			affinities[str(k)] = clampi(int((raw_aff as Dictionary)[k]), 0, 100)
 	defeated_elites = _to_string_array(data.get("defeated_elites", []))
+	unlocked_relics = _to_string_array(data.get("unlocked_relics", []))
+	equipped_relics = _to_string_array(data.get("equipped_relics", []))
+	flask_max_charges = clampi(int(data.get("flask_max_charges", 3)), 3, 7)
+	flask_level = clampi(int(data.get("flask_level", 1)), 1, 4)
+	flask_charges = clampi(int(data.get("flask_charges", flask_max_charges)), 0, 8)
 	playtime_sec = maxf(0.0, float(data.get("playtime_sec", 0.0)))
 
 

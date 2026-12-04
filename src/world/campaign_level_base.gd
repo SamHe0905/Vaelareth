@@ -41,8 +41,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	var reg_id: String = _get_region_id()
 	GameManager.current_region_id = reg_id
-	GameManager.unlock_region(reg_id)
-	var reg_info: Dictionary = CampaignRegistry.get_region(reg_id)
+	if reg_id != "boss_rush":
+		GameManager.unlock_region(reg_id)
+	var reg_name: String = (
+		"Arena Boss Rush"
+		if reg_id == "boss_rush"
+		else str(CampaignRegistry.get_region(reg_id).get("name", reg_id))
+	)
 
 	_build_painted_world(_get_map_texture())
 	_build_world_collisions(_get_collision_rects())
@@ -79,7 +84,7 @@ func _ready() -> void:
 	add_child(journal)
 
 	_apply_pending_save()
-	EventBus.region_changed.emit(reg_id, str(reg_info.get("name", reg_id)))
+	EventBus.region_changed.emit(reg_id, reg_name)
 	EventBus.score_changed.emit(GameManager.score)
 	var bgm: AudioStream = _get_bgm_stream()
 	if bgm != null:
@@ -389,11 +394,12 @@ func _apply_pending_save() -> void:
 func _save_current_progress() -> void:
 	if _player == null:
 		return
+	var slot_i: int = GameManager.active_save_slot
 	var payload: Dictionary = GameManager.build_save_payload(
 		_player.health_component.current_hp, _player.position
 	)
-	var ok: bool = SaveManager.save_slot(0, payload)
+	var ok: bool = SaveManager.save_slot(slot_i, payload)
 	if ok:
 		EventBus.save_notification_requested.emit(
-			"Progresso salvo atomicamente (Slot 0) e HP restaurado!"
+			"Progresso salvo atomicamente (Slot %d), HP e Frasco restaurados!" % (slot_i + 1)
 		)

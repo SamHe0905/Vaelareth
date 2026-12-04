@@ -11,6 +11,7 @@ const ALDRIC_TEX: Texture2D = preload("res://src/assets/sprites/aldric_sprite.pn
 const VAELOR_TEX: Texture2D = preload("res://src/assets/sprites/vaelor_sprite.png")
 const ZEALOT_TEX: Texture2D = preload("res://src/assets/sprites/eclipse_zealot_sprite.png")
 const SFX_BM3: AudioStream = preload("res://src/assets/sfx/sfx_bm3_activate.wav")
+const MERCHANT_SCENE: PackedScene = preload("res://src/world/merchant_npc.tscn")
 
 var _awaiting_faction_choice: bool = false
 var _draven_npc: StoryNpc = null
@@ -107,6 +108,12 @@ func _spawn_region_content() -> void:
 		)
 	_spawn_lore_tablet("codex_09", Vector2(128.0, 224.0))
 	_spawn_lore_tablet("codex_10", Vector2(640.0, 224.0))
+
+	var merch: MerchantNpc = MERCHANT_SCENE.instantiate() as MerchantNpc
+	merch.merchant_name = "Mercador Orin & Arena"
+	merch.allow_boss_rush = true
+	merch.position = Vector2(524.0, 224.0)
+	_ysort.add_child(merch)
 	EventBus.elite_defeated.connect(_on_porto_elite_defeated)
 
 	_spawn_halo_list([

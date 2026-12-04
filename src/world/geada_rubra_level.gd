@@ -20,6 +20,7 @@ const CRATE_SCENE: PackedScene = preload("res://src/world/destructible_crate.tsc
 const ELIXIR_SCENE: PackedScene = preload("res://src/world/healing_elixir_pickup.tscn")
 const LORE_SCENE: PackedScene = preload("res://src/world/lore_tablet.tscn")
 const DOOR_SCENE: PackedScene = preload("res://src/world/puzzles/zone_doorway.tscn")
+const MERCHANT_SCENE: PackedScene = preload("res://src/world/merchant_npc.tscn")
 const STORY_NPC_SCENE: PackedScene = preload("res://src/entities/npcs/story_npc.tscn")
 const ALDRIC_TEX: Texture2D = preload("res://src/assets/sprites/aldric_sprite.png")
 const HUD_SCENE: PackedScene = preload("res://src/ui/hud.tscn")
@@ -214,6 +215,12 @@ func _spawn_entities() -> void:
 	crypt_door.position = Vector2(674.0, 464.0)
 	_ysort.add_child(crypt_door)
 
+	var merch: MerchantNpc = MERCHANT_SCENE.instantiate() as MerchantNpc
+	merch.merchant_name = "Mercador Orin"
+	merch.allow_boss_rush = false
+	merch.position = Vector2(496.0, 434.0)
+	_ysort.add_child(merch)
+
 	var crate_spots: Array[Vector2] = [
 		Vector2(228.0, 422.0),
 		Vector2(468.0, 424.0),
@@ -330,13 +337,14 @@ func _apply_pending_save() -> void:
 func _save_current_progress() -> void:
 	if _player == null:
 		return
+	var slot_i: int = GameManager.active_save_slot
 	var payload: Dictionary = GameManager.build_save_payload(
 		_player.health_component.current_hp, _player.position
 	)
-	var ok: bool = SaveManager.save_slot(0, payload)
+	var ok: bool = SaveManager.save_slot(slot_i, payload)
 	if ok:
 		EventBus.save_notification_requested.emit(
-			"Progresso salvo atomicamente (Slot 0) e HP restaurado!"
+			"Progresso salvo atomicamente (Slot %d), HP e Frasco restaurados!" % (slot_i + 1)
 		)
 
 

@@ -7,6 +7,7 @@ const PROLOGUE_SCENE: String = "res://src/world/prologue/vigilia_norte_level.tsc
 const ACT1_SCENE: String = "res://src/world/geada_rubra_level.tscn"
 const GAME_OVER_SCENE: String = "res://src/ui/game_over.tscn"
 const EPILOGUE_SCENE: String = "res://src/ui/epilogue_screen.tscn"
+const BOSS_RUSH_SCENE: String = "res://src/world/side/boss_rush_level.tscn"
 const CRT_SHADER_PATH: String = "res://src/shaders/crt.gdshader"
 const TRANSITION_SHADER_PATH: String = "res://src/shaders/pixelate_transition.gdshader"
 
@@ -23,6 +24,8 @@ var solvyrn_fate: String = ""
 var story_flags: Dictionary = {}
 var unlocked_regions: Array[String] = ["vigilia_norte"]
 var pending_save_data: Dictionary = {}
+var ng_plus_cycle: int = 0
+var active_save_slot: int = 0
 var progression: PlayerProgression = PlayerProgression.new()
 
 var _is_transitioning: bool = false
@@ -142,6 +145,7 @@ func reset_run(style_id: String = "", origin_traits: Array[String] = []) -> void
 	story_flags = {}
 	unlocked_regions = ["vigilia_norte", "geada_rubra"]
 	pending_save_data = {}
+	ng_plus_cycle = 0
 	progression.reset_for_style(selected_style_id, origin_traits)
 
 
@@ -150,17 +154,51 @@ func start_new_game(style_id: String, origin_traits: Array[String] = []) -> void
 	change_scene(PROLOGUE_SCENE, GameState.PLAYING)
 
 
-func continue_saved_game() -> void:
-	var loaded: Dictionary = SaveManager.load_slot(0)
+func start_new_game_plus() -> void:
+	ng_plus_cycle += 1
+	rune_word_learned = false
+	dragon_repelled = false
+	current_region_id = "vigilia_norte"
+	faction_id = ""
+	vesper_fate = ""
+	solvyrn_fate = ""
+	story_flags = {}
+	unlocked_regions = ["vigilia_norte", "geada_rubra"]
+	pending_save_data = {}
+	progression.quest_states = {}
+	progression.tracked_quest_id = ""
+	progression.defeated_elites = []
+	progression.refill_flask()
+	change_scene(PROLOGUE_SCENE, GameState.PLAYING)
+
+
+func start_boss_rush() -> void:
+	progression.refill_flask()
+	pending_save_data = {}
+	change_scene(BOSS_RUSH_SCENE, GameState.PLAYING)
+
+
+func continue_saved_game(slot_idx: int = 0) -> void:
+	var loaded: Dictionary = SaveManager.load_slot(slot_idx)
 	if loaded.is_empty():
 		start_new_game(selected_style_id)
 		return
+	active_save_slot = slot_idx
 	var raw_data: Variant = loaded.get("data", {})
 	var data: Dictionary = raw_data as Dictionary if raw_data is Dictionary else {}
 	apply_save_payload(data)
 	pending_save_data = data
 	var target_scene: String = CampaignRegistry.get_region_scene(current_region_id)
 	change_scene(target_scene, GameState.PLAYING)
+
+
+func is_campaign_cleared() -> bool:
+	return bool(SaveManager.get_setting("meta", "campaign_cleared", false))
+
+
+func mark_campaign_cleared() -> void:
+	SaveManager.set_setting("meta", "campaign_cleared", true)
+	SaveManager.save_settings()
 
 
 func set_flag(flag_name: String, value: bool = true) -> void:
@@ -270,6 +308,7 @@ func build_save_payload(player_hp: int, player_pos: Vector2) -> Dictionary:
 		"solvyrn_fate": solvyrn_fate,
 		"story_flags": story_flags.duplicate(true),
 		"unlocked_regions": region_list,
+		"ng_plus_cycle": ng_plus_cycle,
 		"progression": progression.to_dict(),
 	}
 
@@ -296,6 +335,7 @@ func apply_save_payload(data: Dictionary) -> void:
 	if not unlocked_regions.has("geada_rubra"):
 		unlocked_regions.insert(0, "geada_rubra")
 	var raw_prog: Variant = data.get("progression", {})
+	ng_plus_cycle = maxi(0, int(data.get("ng_plus_cycle", 0)))
 	progression.from_dict(
 		raw_prog as Dictionary if raw_prog is Dictionary else {}, selected_style_id
 	)

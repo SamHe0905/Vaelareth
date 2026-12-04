@@ -169,6 +169,7 @@ func _on_npc_interacted(npc_id: String) -> void:
 			return
 		if not GameManager.get_flag("raizes_done"):
 			GameManager.set_flag("raizes_done", true)
+			GameManager.progression.unlock_relic("seiva_ancestral", true)
 			GameManager.progression.complete_quest("q12", GameManager.story_flags)
 			GameManager.progression.add_affinity("caldris", 25)
 			EventBus.dialogue_requested.emit(DialogueActsLate.act4_raizes_caldris_cure(true))

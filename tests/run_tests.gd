@@ -1,8 +1,9 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 47
+const EXPECTED_CHECKS: int = 53
 const PLAYER_TEST_PATH: String = "res://src/entities/player/player.tscn"
 const HUD_TEST_PATH: String = "res://src/ui/hud.tscn"
+const BOSS_TEST_PATH: String = "res://src/entities/enemies/campaign_boss.tscn"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -25,6 +26,7 @@ func _ready() -> void:
 	_test_rpg_expansion_systems()
 	_test_expanded_scenes_and_journal()
 	_test_side_dungeons_and_puzzles()
+	_test_combat_relics_qol_and_endgame()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -325,7 +327,7 @@ func _test_act3_scenes_and_boss() -> void:
 	AudioManager.stop_all()
 	_expect(all_ok, "Regioes do Ato III (Forja de Ferro e Trono das Brumas) instanciam")
 
-	var boss_pk: PackedScene = load("res://src/entities/enemies/campaign_boss.tscn") as PackedScene
+	var boss_pk: PackedScene = load(BOSS_TEST_PATH) as PackedScene
 	var boss: CampaignBoss = boss_pk.instantiate() as CampaignBoss
 	var phase_ok: bool = false
 	if boss != null:
@@ -595,6 +597,7 @@ func _test_expanded_scenes_and_journal() -> void:
 		j_inst.call("_select_tab", 1)
 		j_inst.call("_select_tab", 2)
 		j_inst.call("_select_tab", 3)
+		j_inst.call("_select_tab", 4)
 		j_inst.close_journal()
 		j_ok = true
 		remove_child(j_inst)
@@ -760,6 +763,123 @@ func _test_side_dungeons_and_puzzles() -> void:
 	g4.free()
 	GameManager.reset_run("espadachim_arcano")
 	_expect(pl_ok and restore_ok, "PuzzleController PRESSURE_PLATES resolve e restaura via save")
+
+
+func _test_combat_relics_qol_and_endgame() -> void:
+	GameManager.reset_run("espadachim_arcano")
+	var p_pk: PackedScene = load(PLAYER_TEST_PATH) as PackedScene
+	var bolt_pk: PackedScene = load(
+		"res://src/entities/enemies/kravok_veyr/frost_bolt.tscn"
+	) as PackedScene
+	var boss_pk: PackedScene = load(BOSS_TEST_PATH) as PackedScene
+	var p: Player = p_pk.instantiate() as Player
+	var bolt: FrostBolt = bolt_pk.instantiate() as FrostBolt
+	var boss: CampaignBoss = boss_pk.instantiate() as CampaignBoss
+	var parry_ok: bool = false
+	var flask_ok: bool = false
+	if p != null and bolt != null and boss != null:
+		add_child(p)
+		add_child(bolt)
+		add_child(boss)
+		p.combat_kit.try_start_parry(p)
+		var parried_bolt: bool = p.combat_kit.intercept_hit(p, bolt.hitbox)
+		p.combat_kit.try_start_parry(p)
+		var parried_boss: bool = p.combat_kit.intercept_hit(p, boss.hitbox)
+		parry_ok = (
+			parried_bolt
+			and bolt.is_reflected
+			and bolt.hitbox.collision_layer == 8
+			and parried_boss
+			and boss.stagger_timer > 1.0
+		)
+		p.health_component.set_current_hp(30)
+		var used: bool = p.combat_kit.try_use_flask(p)
+		var after_hp: int = p.health_component.current_hp
+		var ch_left: int = GameManager.progression.flask_charges
+		GameManager.progression.refill_flask()
+		flask_ok = (
+			used
+			and after_hp > 30
+			and ch_left == 2
+			and GameManager.progression.flask_charges == 3
+		)
+		remove_child(boss)
+		boss.free()
+		remove_child(bolt)
+		bolt.free()
+		remove_child(p)
+		p.free()
+	_expect(parry_ok, "Parry reflete FrostBolt e aplica STAGGER em CampaignBoss")
+	_expect(flask_ok, "Frasco Runico [H] cura HP, consome carga e recarrega no Checkpoint")
+
+	GameManager.reset_run("espadachim_arcano")
+	var prog: PlayerProgression = GameManager.progression
+	var u1: bool = prog.unlock_relic("selo_glacial", false)
+	var u2: bool = prog.unlock_relic("seiva_ancestral", false)
+	var mods: Dictionary = prog.get_combat_modifiers()
+	var max_f: int = prog.get_max_flask_charges()
+	prog.skill_points = 4
+	prog.unlock_skill("fluxo_runico", GameManager.story_flags)
+	var refunded: int = prog.respec_skills("espadachim_arcano")
+	var test_dir: String = "user://test_saves_tmp"
+	var snap: Dictionary = GameManager.build_save_payload(90, Vector2(100.0, 200.0))
+	SaveManager.save_slot(96, snap, test_dir)
+	GameManager.reset_run("espadachim_arcano")
+	var ld: Dictionary = SaveManager.load_slot(96, test_dir)
+	GameManager.apply_save_payload(ld.get("data", {}) as Dictionary)
+	_expect(
+		RelicRegistry.get_all_relics().size() == 10
+		and u1
+		and u2
+		and float(mods.get("atk_pct", 0.0)) >= 0.17
+		and max_f == 4
+		and refunded >= 1
+		and GameManager.progression.unlocked_relics.has("selo_glacial"),
+		"RelicRegistry (10 reliquias), Frasco +1, Respec e Save roundtrip"
+	)
+
+	var merch_pk: PackedScene = load("res://src/world/merchant_npc.tscn") as PackedScene
+	var merch: Node = merch_pk.instantiate() if merch_pk != null else null
+	var mm: TacticalMinimap = TacticalMinimap.new()
+	var sm: SaveSlotModal = SaveSlotModal.new()
+	var qol_ok: bool = merch != null
+	if qol_ok:
+		add_child(merch)
+		add_child(mm)
+		add_child(sm)
+		sm.open_modal(true)
+		sm.close_modal()
+		remove_child(sm)
+		sm.free()
+		remove_child(mm)
+		mm.free()
+		remove_child(merch)
+		merch.free()
+	_expect(qol_ok, "MerchantNpc, TacticalMinimap e SaveSlotModal (3 slots) instanciam limpos")
+
+	var rush_pk: PackedScene = load("res://src/world/side/boss_rush_level.tscn") as PackedScene
+	var rush_inst: Node = rush_pk.instantiate() if rush_pk != null else null
+	var rush_ok: bool = false
+	if rush_inst != null:
+		add_child(rush_inst)
+		rush_ok = rush_inst.get_node_or_null("PixelCamera") != null
+		remove_child(rush_inst)
+		rush_inst.free()
+	AudioManager.stop_all()
+	_expect(rush_ok, "Arena Boss Rush (5 Chefes) instancia limpa com PixelCamera")
+
+	GameManager.reset_run("espadachim_arcano")
+	GameManager.ng_plus_cycle = 1
+	var b_ng: CampaignBoss = boss_pk.instantiate() as CampaignBoss
+	var ng_ok: bool = false
+	if b_ng != null:
+		b_ng.max_hp_value = 200
+		add_child(b_ng)
+		ng_ok = b_ng.health_component.max_hp >= 270
+		remove_child(b_ng)
+		b_ng.free()
+	GameManager.reset_run("espadachim_arcano")
+	_expect(ng_ok, "New Game+ escala HP maximo de chefes (+35% por ciclo)")
 
 
 func _inc_counter(arr: Array[int]) -> void:

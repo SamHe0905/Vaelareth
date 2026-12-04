@@ -162,6 +162,7 @@ func _on_npc_interacted(npc_id: String) -> void:
 		EventBus.score_changed.emit(GameManager.score)
 		GameManager.progression.skill_points += 1
 		GameManager.progression.add_xp(200)
+		GameManager.progression.unlock_relic("esporo_luminoso", false)
 		EventBus.sfx_requested.emit(SFX_REWARD, 0.0)
 		EventBus.banner_requested.emit(
 			"ALTAR BIOLUMINESCENTE PURIFICADO!",

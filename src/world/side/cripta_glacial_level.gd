@@ -183,6 +183,7 @@ func _on_npc_interacted(npc_id: String) -> void:
 			EventBus.score_changed.emit(GameManager.score)
 			GameManager.progression.skill_points += 1
 			GameManager.progression.add_xp(140)
+			GameManager.progression.unlock_relic("selo_glacial", false)
 			EventBus.sfx_requested.emit(SFX_REWARD, 0.0)
 			EventBus.banner_requested.emit(
 				"RELIQUARIO GLACIAL ABERTO!",

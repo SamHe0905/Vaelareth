@@ -207,6 +207,7 @@ func _on_miniboss_defeated(_id: String) -> void:
 	EventBus.score_changed.emit(GameManager.score)
 	GameManager.progression.skill_points += 2
 	GameManager.progression.add_xp(260)
+	GameManager.progression.unlock_relic("nucleo_fornalha", false)
 	EventBus.music_requested.emit(BGM_FORN, 0.9)
 	EventBus.sfx_requested.emit(SFX_REWARD, 0.0)
 	EventBus.banner_requested.emit(

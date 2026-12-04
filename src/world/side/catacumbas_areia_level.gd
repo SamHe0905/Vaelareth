@@ -182,6 +182,7 @@ func _on_npc_interacted(npc_id: String) -> void:
 			EventBus.score_changed.emit(GameManager.score)
 			GameManager.progression.skill_points += 1
 			GameManager.progression.add_xp(180)
+			GameManager.progression.unlock_relic("olho_dunas", false)
 			EventBus.sfx_requested.emit(SFX_REWARD, 0.0)
 			EventBus.banner_requested.emit(
 				"COFRE DE NOCTIS ABERTO!",

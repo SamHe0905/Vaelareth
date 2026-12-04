@@ -37,6 +37,7 @@ const WALK_STEP_FREQ: float = 10.5
 
 var style_data: BattleStyleData
 var skill_caster: PlayerSkillCaster = PlayerSkillCaster.new()
+var combat_kit: PlayerCombatKit = PlayerCombatKit.new()
 var facing_dir: Vector2 = Vector2.DOWN
 var combo_step: int = 0
 var combo_window_timer: float = 0.0
@@ -88,6 +89,7 @@ func _ready() -> void:
 	_refresh_build_stats(false)
 	EventBus.weapon_upgraded.connect(_on_weapon_upgraded)
 	EventBus.traits_changed.connect(_on_build_changed)
+	EventBus.relics_changed.connect(_on_build_changed)
 	EventBus.skill_unlocked.connect(_on_skill_unlocked)
 	EventBus.player_xp_changed.connect(_on_xp_or_level_changed)
 
@@ -115,6 +117,7 @@ func _ready() -> void:
 	hurtbox.collision_layer = 16
 	hurtbox.collision_mask = 32
 	hurtbox.health_component = health_component
+	hurtbox.parry_interceptor = _intercept_parry_hit
 
 	health_component.health_changed.connect(_on_health_changed)
 	health_component.damaged.connect(_on_damaged)
@@ -124,6 +127,9 @@ func _ready() -> void:
 	state_machine.setup(self)
 	EventBus.player_health_changed.emit(health_component.current_hp, health_component.max_hp)
 	EventBus.player_energy_changed.emit(force_energy, MAX_ENERGY)
+	EventBus.flask_changed.emit(
+		GameManager.progression.flask_charges, GameManager.progression.get_max_flask_charges()
+	)
 	EventBus.player_xp_changed.emit(
 		GameManager.progression.xp,
 		GameManager.progression.xp_for_next_level(),
@@ -147,9 +153,14 @@ func _physics_process(delta: float) -> void:
 	if is_invuln:
 		_iframes_blink_t += delta * 26.0
 		sprite.modulate.a = 0.68 + 0.32 * absf(sin(_iframes_blink_t))
+	elif combat_kit.is_parrying():
+		sprite.modulate = Color(1.28, 1.18, 0.72, 1.0)
+	elif combat_kit.is_charging:
+		sprite.modulate = Color(1.18, 1.12, 0.85, 1.0)
 	elif not health_component.is_dead:
-		sprite.modulate.a = 1.0
+		sprite.modulate = Color.WHITE
 
+	combat_kit.tick(self, delta)
 	_tick_timers_and_passives(delta)
 
 
@@ -158,6 +169,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"awaken_bm3"):
 		try_activate_bm3()
+	elif event.is_action_pressed(&"parry"):
+		if combat_kit.try_start_parry(self):
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"use_flask"):
+		if combat_kit.try_use_flask(self):
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"skill_1"):
 		if skill_caster.try_cast_slot(self, 0):
 			get_viewport().set_input_as_handled()
@@ -371,6 +388,7 @@ func update_sprite_pose(mode: StringName, phase: float) -> void:
 			_last_walk_step = step_idx
 			apply_squash(1.07, 0.93)
 			emit_footstep_dust(0.75)
+			combat_kit.play_biome_footstep(GameManager.current_region_id)
 	elif mode == &"attack_windup":
 		sprite.position = Vector2.ZERO
 		_target_rot = -dir_sign * 0.18
@@ -695,6 +713,10 @@ func _on_hitbox_confirmed(target: Area2D) -> void:
 	EventBus.impact_ring_requested.emit(
 		target.global_position, spark_col, 1.25 if is_heavy else 0.85
 	)
+
+
+func _intercept_parry_hit(incoming_hitbox: HitboxComponent) -> bool:
+	return combat_kit.intercept_hit(self, incoming_hitbox)
 
 
 func _on_health_changed(current: int, max_hp: int) -> void:

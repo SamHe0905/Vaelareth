@@ -27,6 +27,8 @@ var _region_label: Label
 var _gear_label: Label
 var _level_label: Label
 var _skill_labels: Array[Label] = []
+var _flask_label: Label
+var _minimap: TacticalMinimap
 var _compass_label: Label
 var _boss_box: PanelContainer
 var _boss_name_label: Label
@@ -54,6 +56,8 @@ var _dlg_active: bool = false
 var _dlg_full_text: String = ""
 var _dlg_chars_shown: float = 0.0
 var _dlg_blip_cd: float = 0.0
+var _dlg_voice_pitch: float = 1.0
+var _last_card_region: String = ""
 var _dlg_choice_panel: PanelContainer
 var _dlg_choice_vbox: VBoxContainer
 var _dlg_choice_guard: UiFocusGuard
@@ -86,10 +90,19 @@ func _ready() -> void:
 	EventBus.player_xp_changed.connect(_on_player_xp_changed)
 	EventBus.skills_equipped_changed.connect(_on_skills_equipped_changed)
 	EventBus.skill_cooldown_updated.connect(_on_skill_cooldown_updated)
+	EventBus.flask_changed.connect(_on_flask_changed)
 	_refresh_gear_badge()
 	_refresh_level_and_skills()
-	var reg: Dictionary = CampaignRegistry.get_region(GameManager.current_region_id)
-	_on_region_changed(GameManager.current_region_id, str(reg.get("name", "Geada Rubra")))
+	_on_flask_changed(
+		GameManager.progression.flask_charges, GameManager.progression.get_max_flask_charges()
+	)
+	var rid: String = GameManager.current_region_id
+	var rname: String = (
+		"Arena Boss Rush"
+		if rid == "boss_rush"
+		else str(CampaignRegistry.get_region(rid).get("name", "Geada Rubra"))
+	)
+	_on_region_changed(rid, rname)
 
 
 func _process(delta: float) -> void:
@@ -120,7 +133,7 @@ func _process(delta: float) -> void:
 		_dlg_blip_cd -= delta
 		if _dlg_blip_cd <= 0.0:
 			_dlg_blip_cd = 0.065
-			EventBus.ui_sfx_requested.emit(SFX_BLIP)
+			AudioManager.play_ui_sfx_pitched(SFX_BLIP, _dlg_voice_pitch)
 		if int(_dlg_chars_shown) >= _dlg_full_text.length() and not _dlg_current_choices.is_empty():
 			_show_dialogue_choices()
 
@@ -297,6 +310,30 @@ func _build_ui() -> void:
 		UiStyleHelper.style_label(sl, 6, Color(0.55, 0.94, 1.0, 1.0), true)
 		sp.add_child(sl)
 		_skill_labels.append(sl)
+
+	var flask_pill: PanelContainer = PanelContainer.new()
+	flask_pill.focus_mode = Control.FOCUS_NONE
+	flask_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flask_pill.add_theme_stylebox_override(&"panel", gear_sb.duplicate() as StyleBoxFlat)
+	skill_row.add_child(flask_pill)
+	_flask_label = Label.new()
+	_flask_label.text = "[H] 3/3"
+	UiStyleHelper.style_label(_flask_label, 6, Color(0.42, 0.98, 0.64, 1.0), true)
+	flask_pill.add_child(_flask_label)
+
+	var parry_pill: PanelContainer = PanelContainer.new()
+	parry_pill.focus_mode = Control.FOCUS_NONE
+	parry_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parry_pill.add_theme_stylebox_override(&"panel", gear_sb.duplicate() as StyleBoxFlat)
+	skill_row.add_child(parry_pill)
+	var parry_lbl: Label = Label.new()
+	parry_lbl.text = "[F] PARRY"
+	UiStyleHelper.style_label(parry_lbl, 6, UiStyleHelper.COL_GOLD, true)
+	parry_pill.add_child(parry_lbl)
+
+	_minimap = TacticalMinimap.new()
+	_minimap.position = Vector2(400.0, 214.0)
+	add_child(_minimap)
 
 	_combo_label = Label.new()
 	_combo_label.position = Vector2(10.0, 68.0)
@@ -674,9 +711,26 @@ func _on_boss_defeated(boss_name: String) -> void:
 	)
 
 
-func _on_region_changed(_region_id: String, region_name: String) -> void:
+func _on_region_changed(region_id: String, region_name: String) -> void:
 	if _region_label != null:
-		_region_label.text = region_name.to_upper()
+		var ng: String = " [NG+%d]" % GameManager.ng_plus_cycle if GameManager.ng_plus_cycle > 0 else ""
+		_region_label.text = region_name.to_upper() + ng
+	if region_id != _last_card_region and not region_id.is_empty():
+		_last_card_region = region_id
+		var sub: String = "Desafio dos 5 Chefes — Ranking S / A / B"
+		if region_id != "boss_rush":
+			var reg: Dictionary = CampaignRegistry.get_region(region_id)
+			sub = str(reg.get("subtitle", ""))
+		if not sub.is_empty():
+			_show_banner(region_name.to_upper(), sub, 2.4)
+
+
+func _on_flask_changed(charges: int, max_charges: int) -> void:
+	if _flask_label != null:
+		_flask_label.text = "[H] %d/%d" % [charges, max_charges]
+		_flask_label.modulate = (
+			Color(0.42, 0.98, 0.64, 1.0) if charges > 0 else Color(0.75, 0.42, 0.42, 0.9)
+		)
 
 
 func _on_weapon_upgraded(_tier_idx: int, tier_name: String) -> void:
@@ -737,6 +791,8 @@ func _on_dialogue_requested(entries: Array[Dictionary]) -> void:
 	_dlg_choice_panel.visible = false
 	_dlg_choice_guard.set_active(false)
 	_dlg_root.visible = true
+	if _minimap != null:
+		_minimap.visible = false
 	GameManager.set_state(GameManager.GameState.DIALOGUE)
 	_render_dialogue_entry()
 
@@ -759,6 +815,21 @@ func _render_dialogue_entry() -> void:
 				_dlg_current_choices.append(ch as Dictionary)
 	var p_key: String = str(item.get("portrait", "kaelen"))
 	_dlg_portrait.texture = _resolve_portrait(p_key)
+	_dlg_voice_pitch = _resolve_voice_pitch(p_key)
+
+
+func _resolve_voice_pitch(p_key: String) -> float:
+	if p_key == "kravok" or p_key == "solvyrn" or p_key == "valkharon" or p_key == "golem":
+		return 0.58
+	if p_key == "varek" or p_key == "caldris" or p_key == "vaelor":
+		return 0.78
+	if p_key == "aldric":
+		return 0.86
+	if p_key == "elara" or p_key == "lyra":
+		return 1.18
+	if p_key == "vesper" or p_key == "kora":
+		return 1.28
+	return 1.02
 
 
 func _show_dialogue_choices() -> void:
@@ -882,6 +953,8 @@ func _advance_dialogue() -> void:
 		_dlg_choice_panel.visible = false
 		_dlg_choice_guard.set_active(false)
 		_dlg_root.visible = false
+		if _minimap != null:
+			_minimap.visible = true
 		GameManager.set_state(GameManager.GameState.PLAYING)
 		EventBus.dialogue_finished.emit()
 	else:

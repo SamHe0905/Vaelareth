@@ -176,6 +176,7 @@ func _on_npc_interacted(npc_id: String) -> void:
 			return
 		if not GameManager.get_flag("cidadela_done"):
 			GameManager.set_flag("cidadela_done", true)
+			GameManager.progression.unlock_relic("coroa_eclipse", false)
 			GameManager.unlock_region("fenda_vestigio")
 			GameManager.progression.complete_quest("q18", GameManager.story_flags)
 			GameManager.progression.skill_points += 2

@@ -84,12 +84,16 @@ func play_sfx_pitched(stream: AudioStream, pitch_base: float, jitter: float = 0.
 
 
 func play_ui_sfx(stream: AudioStream) -> void:
+	play_ui_sfx_pitched(stream, 1.0)
+
+
+func play_ui_sfx_pitched(stream: AudioStream, pitch: float = 1.0) -> void:
 	if stream == null:
 		return
 	var player: AudioStreamPlayer = _ui_pool[_ui_cursor]
 	_ui_cursor = (_ui_cursor + 1) % UI_POOL_SIZE
 	player.stream = stream
-	player.pitch_scale = 1.0
+	player.pitch_scale = clampf(pitch, 0.35, 2.2)
 	if not _is_headless():
 		player.play()
 
