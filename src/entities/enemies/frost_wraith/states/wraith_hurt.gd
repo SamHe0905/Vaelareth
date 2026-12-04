@@ -11,6 +11,7 @@ func enter(_prev_state: StringName) -> void:
 		return
 	_elapsed = 0.0
 	w.velocity = w.pending_knockback
+	w.set_anim_pose(&"hurt", 0.0)
 
 
 func physics_update(delta: float) -> void:
@@ -18,6 +19,7 @@ func physics_update(delta: float) -> void:
 	if w == null:
 		return
 	_elapsed += delta
+	w.set_anim_pose(&"hurt", delta)
 	w.velocity = w.velocity.move_toward(Vector2.ZERO, 380.0 * delta)
 	w.move_and_slide()
 	if _elapsed >= HURT_TIME:

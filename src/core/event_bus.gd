@@ -67,4 +67,12 @@ signal damage_number_requested(world_pos: Vector2, text: String, color: Color, b
 @warning_ignore("unused_signal")
 signal hit_burst_requested(world_pos: Vector2, color: Color, amount: int)
 @warning_ignore("unused_signal")
+signal footstep_dust_requested(world_pos: Vector2, color: Color, scale_mult: float)
+@warning_ignore("unused_signal")
+signal impact_ring_requested(world_pos: Vector2, color: Color, scale_mult: float)
+@warning_ignore("unused_signal")
+signal dash_ghost_requested(
+	tex: Texture2D, region_rect: Rect2, world_pos: Vector2, flip_h: bool, tint: Color
+)
+@warning_ignore("unused_signal")
 signal save_notification_requested(message: String)

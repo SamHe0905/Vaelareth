@@ -1,9 +1,16 @@
 class_name Player
 extends CharacterBody2D
 
-const SHEET_ESPADACHIM: Texture2D = preload("res://src/assets/sprites/kaelen_espadachim.png")
-const SHEET_GUERREIRO: Texture2D = preload("res://src/assets/sprites/kaelen_guerreiro.png")
-const SHEET_ARCANISTA: Texture2D = preload("res://src/assets/sprites/kaelen_arcanista.png")
+const SHEET_ESPADACHIM: Texture2D = preload(
+	"res://src/assets/sprites/kaelen_espadachim_anim.png"
+)
+const SHEET_GUERREIRO: Texture2D = preload(
+	"res://src/assets/sprites/kaelen_guerreiro_anim.png"
+)
+const SHEET_ARCANISTA: Texture2D = preload(
+	"res://src/assets/sprites/kaelen_arcanista_anim.png"
+)
+const SHADOW_TEX: Texture2D = preload("res://src/assets/sprites/entity_shadow.png")
 const SLASH_TEX: Texture2D = preload("res://src/assets/sprites/slash_arc.png")
 const RUNE_TEX: Texture2D = preload("res://src/assets/sprites/bm3_rune.png")
 const FLASH_SHADER: Shader = preload("res://src/shaders/flash.gdshader")
@@ -25,7 +32,11 @@ const STYLE_MAP: Dictionary[String, BattleStyleData] = {
 const MAX_ENERGY: float = 100.0
 const BM3_DURATION: float = 12.0
 const COMBO_DECAY: float = 2.6
-const BASE_SPRITE_Y: float = -18.0
+const BASE_SPRITE_Y: float = -21.0
+const SHEET_COLS: int = 6
+const SHEET_ROWS: int = 4
+const FRAME_W: int = 40
+const FRAME_H: int = 46
 
 var style_data: BattleStyleData
 var facing_dir: Vector2 = Vector2.DOWN
@@ -41,11 +52,16 @@ var bm3_max_duration: float = BM3_DURATION
 var pending_knockback: Vector2 = Vector2.ZERO
 var anim_timer: float = 0.0
 
+var _shadow_sprite: Sprite2D
 var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
 var _orbital_runes: Array[Sprite2D] = []
 var _orbit_angle: float = 0.0
 var _bm3_regen_accum: float = 0.0
+var _visual_scale: Vector2 = Vector2.ONE
+var _target_scale: Vector2 = Vector2.ONE
+var _last_walk_step: int = -1
+var _iframes_blink_t: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var slash_sprite: Sprite2D = $SlashSprite
@@ -64,9 +80,11 @@ func _ready() -> void:
 	_apply_weapon_hp_bonus(false)
 	EventBus.weapon_upgraded.connect(_on_weapon_upgraded)
 
+	_build_ground_shadow()
 	sprite.texture = _resolve_style_sheet(GameManager.selected_style_id)
-	sprite.hframes = 1
-	sprite.vframes = 1
+	sprite.hframes = SHEET_COLS
+	sprite.vframes = SHEET_ROWS
+	sprite.frame = 0
 	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
 	_setup_flash_material()
 	_build_bm3_runes()
@@ -95,6 +113,23 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Smooth frame-rate-independent spring squash & stretch recovery
+	var spring_t: float = 1.0 - exp(-22.0 * delta)
+	_visual_scale = _visual_scale.lerp(_target_scale, spring_t)
+	sprite.scale = _visual_scale
+
+	# Smooth invulnerability visual shimmer (no harsh flickering)
+	var is_invuln: bool = (
+		health_component != null
+		and health_component.is_invulnerable()
+		and not health_component.is_dead
+	)
+	if is_invuln:
+		_iframes_blink_t += delta * 26.0
+		sprite.modulate.a = 0.68 + 0.32 * absf(sin(_iframes_blink_t))
+	elif not health_component.is_dead:
+		sprite.modulate.a = 1.0
+
 	if dash_cooldown > 0.0:
 		dash_cooldown = maxf(0.0, dash_cooldown - delta)
 	if combo_window_timer > 0.0:
@@ -152,10 +187,10 @@ func get_dash_speed() -> float:
 
 func get_attack_duration() -> float:
 	if style_data != null and style_data.style_id == "espadachim_arcano":
-		return 0.17
+		return 0.18
 	if style_data != null and style_data.style_id == "guerreiro_midreth":
 		return 0.24
-	return 0.19
+	return 0.20
 
 
 func get_attack_damage(step: int) -> int:
@@ -178,6 +213,30 @@ func add_energy(amount: float) -> void:
 	EventBus.player_energy_changed.emit(force_energy, MAX_ENERGY)
 
 
+func apply_squash(sx: float, sy: float) -> void:
+	_visual_scale = Vector2(sx, sy)
+	sprite.scale = _visual_scale
+
+
+func emit_footstep_dust(scale_mult: float = 0.9) -> void:
+	EventBus.footstep_dust_requested.emit(
+		global_position + Vector2(0.0, 1.0), get_biome_dust_color(), scale_mult
+	)
+
+
+func get_biome_dust_color() -> Color:
+	var rid: String = GameManager.current_region_id
+	if rid == "geada_rubra" or rid == "trono_brumas":
+		return Color(0.88, 0.96, 1.0, 1.0)
+	if rid == "dunas_clamor":
+		return Color(0.96, 0.80, 0.54, 1.0)
+	if rid == "selva_lamento" or rid == "canion_nevoas":
+		return Color(0.56, 0.94, 0.86, 1.0)
+	if rid == "fenda_vestigio" or rid == "altar_eternidade":
+		return Color(0.86, 0.52, 0.98, 1.0)
+	return Color(0.76, 0.74, 0.78, 1.0)
+
+
 func try_activate_bm3() -> void:
 	if bm3_active or force_energy < MAX_ENERGY:
 		return
@@ -195,6 +254,8 @@ func try_activate_bm3() -> void:
 	EventBus.hit_burst_requested.emit(
 		global_position + Vector2(0.0, -12.0), aura_col, 18
 	)
+	EventBus.impact_ring_requested.emit(global_position + Vector2(0.0, -10.0), aura_col, 1.65)
+	apply_squash(0.84, 1.20)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter(&"aura_color", aura_col)
 		_flash_mat.set_shader_parameter(&"aura_amount", 1.0)
@@ -206,44 +267,76 @@ func try_activate_bm3() -> void:
 
 
 func update_sprite_pose(mode: StringName, phase: float) -> void:
-	if absf(facing_dir.x) > 0.15:
-		sprite.flip_h = facing_dir.x < 0.0
+	var dir_row: int = _resolve_dir_row()
+	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
+	sprite.rotation = 0.0
+	_target_scale = Vector2.ONE
+
 	if mode == &"idle":
-		var breath: float = sin(phase * 3.0) * 0.025
-		sprite.scale = Vector2(1.0 - breath * 0.5, 1.0 + breath)
-		sprite.position.y = BASE_SPRITE_Y
-		sprite.rotation = 0.0
+		_last_walk_step = -1
+		var col: int = int(floorf(phase * 2.2)) % 2
+		sprite.frame = dir_row * SHEET_COLS + col
+		sprite.flip_h = (dir_row == 1 and facing_dir.x < 0.0)
+		_set_shadow_scale(1.0)
 	elif mode == &"walk":
-		var bounce: float = absf(sin(phase * 9.5)) * 2.5
-		sprite.position.y = BASE_SPRITE_Y - bounce
-		sprite.rotation = sin(phase * 9.5) * 0.06
-		sprite.scale = Vector2(1.0, 1.0)
+		var cycle_idx: int = int(floorf(phase * 9.0)) % 4
+		var col: int = 2 + cycle_idx
+		sprite.frame = dir_row * SHEET_COLS + col
+		sprite.flip_h = (dir_row == 1 and facing_dir.x < 0.0)
+		var is_contact: bool = (cycle_idx == 0 or cycle_idx == 2)
+		_set_shadow_scale(1.04 if is_contact else 0.94)
+		if is_contact and cycle_idx != _last_walk_step:
+			_last_walk_step = cycle_idx
+			emit_footstep_dust(0.75)
+		elif not is_contact:
+			_last_walk_step = -1
+	elif mode == &"attack_windup":
+		sprite.frame = 3 * SHEET_COLS + 0
+		sprite.flip_h = facing_dir.x < -0.1
+		_target_scale = Vector2(1.10, 0.90)
+		_set_shadow_scale(1.06)
 	elif mode == &"attack":
-		var lean: float = -0.14 if sprite.flip_h else 0.14
-		sprite.rotation = lean
-		sprite.scale = Vector2(1.06, 0.95)
-		sprite.position.y = BASE_SPRITE_Y - 1.0
+		sprite.frame = 3 * SHEET_COLS + 1
+		sprite.flip_h = facing_dir.x < -0.1
+		_target_scale = Vector2(0.92, 1.10)
+		_set_shadow_scale(1.08)
+	elif mode == &"attack_follow":
+		sprite.frame = 3 * SHEET_COLS + 2
+		sprite.flip_h = facing_dir.x < -0.1
+		_target_scale = Vector2.ONE
+		_set_shadow_scale(1.02)
 	elif mode == &"dash":
-		var lean: float = -0.18 if sprite.flip_h else 0.18
-		sprite.rotation = lean
-		sprite.scale = Vector2(1.10, 0.92)
-		sprite.position.y = BASE_SPRITE_Y - 2.0
+		sprite.frame = 3 * SHEET_COLS + 3
+		sprite.flip_h = facing_dir.x < -0.1
+		_target_scale = Vector2(1.16, 0.86)
+		_set_shadow_scale(0.90)
+	elif mode == &"hurt":
+		sprite.frame = 3 * SHEET_COLS + 4
+		sprite.flip_h = facing_dir.x < -0.1
+		_target_scale = Vector2(1.12, 0.88)
+		_set_shadow_scale(1.04)
+	elif mode == &"dead":
+		sprite.frame = 3 * SHEET_COLS + 5
+		sprite.flip_h = facing_dir.x < -0.1
+		_target_scale = Vector2(1.06, 0.92)
+		_set_shadow_scale(1.12)
 
 
 func perform_slash_vfx(step: int) -> void:
 	var offset_dist: float = style_data.attack_range * 0.78 if style_data != null else 18.0
 	var dir_norm: Vector2 = facing_dir.normalized()
-	hitbox.position = dir_norm * offset_dist + Vector2(0.0, -8.0)
+	hitbox.position = dir_norm * offset_dist + Vector2(0.0, -12.0)
 	var scale_mult: float = 1.0
 	if style_data != null and style_data.style_id == "guerreiro_midreth":
 		scale_mult = 1.32
 	elif bm3_active or step == 2:
-		scale_mult = 1.2
+		scale_mult = 1.24
 	hitbox.scale = Vector2(scale_mult, scale_mult)
 
-	slash_sprite.position = dir_norm * offset_dist + Vector2(0.0, -10.0)
+	slash_sprite.position = dir_norm * offset_dist + Vector2(0.0, -12.0)
 	slash_sprite.rotation = dir_norm.angle()
-	slash_sprite.scale = Vector2(scale_mult, scale_mult)
+	slash_sprite.z_index = -1 if dir_norm.y < -0.4 else 2
+	slash_sprite.scale = Vector2(scale_mult * 0.75, scale_mult * 1.15)
 	slash_sprite.frame = clampi(step, 0, 2)
 	var tier_info: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
 	var weapon_col: Color = tier_info.get("color", Color(0.29, 0.88, 0.96, 1.0)) as Color
@@ -260,6 +353,10 @@ func perform_slash_vfx(step: int) -> void:
 	)
 	slash_sprite.modulate = accent
 	slash_sprite.visible = true
+	var tw: Tween = create_tween()
+	tw.tween_property(
+		slash_sprite, "scale", Vector2(scale_mult * 1.12, scale_mult * 0.95), 0.08
+	)
 
 	var sfx: AudioStream = SFX_ATTACK_1
 	if step == 1:
@@ -285,22 +382,41 @@ func play_dash_sfx() -> void:
 
 
 func spawn_dash_ghost() -> void:
-	if DisplayServer.get_name() == "headless" or get_parent() == null:
+	if DisplayServer.get_name() == "headless":
 		return
-	var ghost: Sprite2D = Sprite2D.new()
-	ghost.texture = sprite.texture
-	ghost.flip_h = sprite.flip_h
-	ghost.rotation = sprite.rotation
-	ghost.global_position = sprite.global_position
+	var col_idx: int = sprite.frame % SHEET_COLS
+	var row_idx: int = sprite.frame / SHEET_COLS
+	var rect: Rect2 = Rect2(
+		float(col_idx * FRAME_W), float(row_idx * FRAME_H), float(FRAME_W), float(FRAME_H)
+	)
 	var tint: Color = (
 		style_data.bm3_color if bm3_active else style_data.accent_color
 	) if style_data != null else Color(0.35, 0.88, 1.0, 1.0)
-	ghost.modulate = Color(tint.r, tint.g, tint.b, 0.55)
-	ghost.z_index = -1
-	get_parent().add_child(ghost)
-	var tw: Tween = ghost.create_tween()
-	tw.tween_property(ghost, "modulate:a", 0.0, 0.18)
-	tw.tween_callback(ghost.queue_free)
+	EventBus.dash_ghost_requested.emit(
+		sprite.texture, rect, sprite.global_position, sprite.flip_h, tint
+	)
+
+
+func _resolve_dir_row() -> int:
+	if absf(facing_dir.y) > absf(facing_dir.x) * 1.15:
+		return 2 if facing_dir.y < 0.0 else 0
+	if absf(facing_dir.x) > 0.15:
+		return 1
+	return 2 if facing_dir.y < 0.0 else 0
+
+
+func _build_ground_shadow() -> void:
+	_shadow_sprite = Sprite2D.new()
+	_shadow_sprite.name = "GroundShadow"
+	_shadow_sprite.texture = SHADOW_TEX
+	_shadow_sprite.position = Vector2(0.0, 1.0)
+	_shadow_sprite.z_index = -1
+	add_child(_shadow_sprite)
+
+
+func _set_shadow_scale(s: float) -> void:
+	if _shadow_sprite != null:
+		_shadow_sprite.scale = Vector2(s, s)
 
 
 func _fire_astral_bolt(dir_norm: Vector2, step: int, tint: Color) -> void:
@@ -309,7 +425,7 @@ func _fire_astral_bolt(dir_norm: Vector2, step: int, tint: Color) -> void:
 	var bolt: AstralBolt = ASTRAL_BOLT_SCENE.instantiate() as AstralBolt
 	if bolt == null:
 		return
-	bolt.global_position = global_position + dir_norm * 14.0 + Vector2(0.0, -10.0)
+	bolt.global_position = global_position + dir_norm * 14.0 + Vector2(0.0, -12.0)
 	bolt.direction = dir_norm
 	bolt.bolt_damage = int(roundf(float(get_attack_damage(step)) * 0.85))
 	bolt.bolt_color = tint
@@ -331,7 +447,7 @@ func _update_bm3_runes(delta: float) -> void:
 	_orbit_angle += delta * 4.4
 	for i: int in range(_orbital_runes.size()):
 		var ang: float = _orbit_angle + float(i) * (TAU / 3.0)
-		_orbital_runes[i].position = Vector2(cos(ang) * 18.0, -14.0 + sin(ang) * 9.0)
+		_orbital_runes[i].position = Vector2(cos(ang) * 18.0, -16.0 + sin(ang) * 9.0)
 
 
 func _deactivate_bm3() -> void:
@@ -364,6 +480,9 @@ func _on_weapon_upgraded(_tier_idx: int, _tier_name: String) -> void:
 	_apply_weapon_hp_bonus(true)
 	EventBus.hit_burst_requested.emit(
 		global_position + Vector2(0.0, -14.0), Color(1.0, 0.84, 0.34, 1.0), 16
+	)
+	EventBus.impact_ring_requested.emit(
+		global_position + Vector2(0.0, -12.0), Color(1.0, 0.86, 0.36, 1.0), 1.4
 	)
 	_trigger_flash(Color(1.0, 0.92, 0.45, 1.0), 0.24)
 
@@ -417,12 +536,15 @@ func _on_hitbox_confirmed(target: Area2D) -> void:
 		or bm3_active
 		or (style_data != null and style_data.style_id == "guerreiro_midreth")
 	)
-	EventBus.hitstop_requested.emit(0.048 if is_heavy else 0.028)
-	EventBus.camera_shake_requested.emit(3.2 if is_heavy else 2.0, 0.12)
+	EventBus.hitstop_requested.emit(0.052 if is_heavy else 0.028)
+	EventBus.camera_shake_requested.emit(3.2 if is_heavy else 1.8, 0.12)
 	var spark_col: Color = (
 		Color(1.0, 0.86, 0.32, 1.0) if (bm3_active or combo_step == 2) else Color(0.45, 0.94, 1.0)
 	)
 	EventBus.hit_burst_requested.emit(target.global_position, spark_col, 10 if is_heavy else 6)
+	EventBus.impact_ring_requested.emit(
+		target.global_position, spark_col, 1.25 if is_heavy else 0.85
+	)
 
 
 func _on_health_changed(current: int, max_hp: int) -> void:
@@ -441,12 +563,16 @@ func _on_damaged(amount: int, knockback: Vector2) -> void:
 	combo_hits_timer = 0.0
 	EventBus.combo_updated.emit(0, 0.0)
 	EventBus.sfx_requested.emit(SFX_HURT, 0.05)
-	EventBus.hitstop_requested.emit(0.04)
-	EventBus.camera_shake_requested.emit(4.0, 0.18)
+	EventBus.hitstop_requested.emit(0.042)
+	EventBus.camera_shake_requested.emit(3.8, 0.18)
 	EventBus.damage_number_requested.emit(
 		global_position, "-%d" % amount, Color(0.98, 0.34, 0.40, 1.0), true
 	)
-	_trigger_flash(Color(1.0, 1.0, 1.0, 1.0), 0.18)
+	EventBus.impact_ring_requested.emit(
+		global_position + Vector2(0.0, -12.0), Color(0.98, 0.34, 0.40, 1.0), 1.05
+	)
+	apply_squash(1.18, 0.82)
+	_trigger_flash(Color(1.0, 0.88, 0.88, 1.0), 0.18)
 	if not health_component.is_dead:
 		state_machine.transition_to(&"Hurt")
 

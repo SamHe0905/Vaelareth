@@ -20,7 +20,9 @@ func physics_update(delta: float) -> void:
 		transition_requested.emit(&"Patrol")
 		return
 
-	w.update_hover(delta, true)
-	w.velocity = diff.normalized() * w.get_move_speed()
-	w.sprite.flip_h = w.velocity.x < 0.0
+	w.set_anim_pose(&"chase", delta, dist < 44.0)
+	var desired: Vector2 = diff.normalized() * w.get_move_speed()
+	w.velocity = w.velocity.move_toward(desired, 420.0 * delta)
+	if absf(w.velocity.x) > 4.0:
+		w.sprite.flip_h = w.velocity.x < 0.0
 	w.move_and_slide()

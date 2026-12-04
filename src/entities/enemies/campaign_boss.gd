@@ -50,6 +50,7 @@ var _defeated: bool = false
 
 func _ready() -> void:
 	anchor_pos = global_position
+	z_index = 3 if is_flying else 0
 	var st: EntityStats = EntityStats.new()
 	st.display_name = display_name
 	st.max_hp = max_hp_value
@@ -60,13 +61,15 @@ func _ready() -> void:
 	health_component.apply_stats(st, false)
 
 	shadow_sprite.texture = TEX_SHADOW
-	shadow_sprite.scale = Vector2(1.4, 1.1) if is_flying else Vector2(0.85, 0.7)
-	shadow_sprite.position = Vector2(0.0, 24.0 if is_flying else 10.0)
+	shadow_sprite.z_index = -1
+	shadow_sprite.scale = Vector2(1.4, 1.1) if is_flying else Vector2(0.85, 0.65)
+	shadow_sprite.position = Vector2(0.0, 24.0 if is_flying else 2.0)
 
 	if boss_texture != null:
 		body_sprite.texture = boss_texture
-	body_sprite.position = Vector2(0.0, -14.0)
+	body_sprite.position = Vector2(0.0, -14.0 if is_flying else -24.0)
 	_setup_flash_material()
+	_align_boss_shapes()
 
 	hitbox.collision_layer = 32
 	hitbox.collision_mask = 0
@@ -139,6 +142,7 @@ func _enter_phase(next_phase: int) -> void:
 	EventBus.sfx_requested.emit(SFX_ROAR if is_flying else SFX_BLAST, 0.08)
 	EventBus.camera_shake_requested.emit(5.5, 0.42)
 	EventBus.hit_burst_requested.emit(global_position, aura_color, 22)
+	EventBus.impact_ring_requested.emit(global_position, aura_color, 1.9)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter(&"aura_color", aura_color)
 		_flash_mat.set_shader_parameter(&"aura_amount", 0.78 if phase == 2 else 1.0)
@@ -196,6 +200,19 @@ func _setup_flash_material() -> void:
 	_flash_mat.resource_local_to_scene = true
 	_flash_mat.shader = FLASH_SHADER
 	body_sprite.material = _flash_mat
+
+
+func _align_boss_shapes() -> void:
+	var rad: float = 32.0 if is_flying else 20.0
+	if boss_texture != null and boss_texture.get_width() >= 110:
+		rad = 34.0
+	for area: Area2D in [hitbox, hurtbox]:
+		var cs: CollisionShape2D = area.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if cs != null and cs.shape is CircleShape2D:
+			var dup: CircleShape2D = (cs.shape as CircleShape2D).duplicate() as CircleShape2D
+			dup.radius = rad
+			cs.shape = dup
+			cs.position = Vector2(0.0, -14.0 if is_flying else -20.0)
 
 
 func _set_flash(val: float) -> void:

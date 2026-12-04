@@ -167,12 +167,12 @@ func _spawn_entities() -> void:
 	_ysort.add_child(checkpoint)
 
 	var warp: WarpPortal = WARP_SCENE.instantiate() as WarpPortal
-	warp.position = Vector2(368.0, 474.0)
+	warp.position = Vector2(404.0, 462.0)
 	warp.requires_act1_done = true
 	_ysort.add_child(warp)
 
 	var forge: ForgeAnvil = FORGE_SCENE.instantiate() as ForgeAnvil
-	forge.position = Vector2(246.0, 416.0)
+	forge.position = Vector2(256.0, 404.0)
 	_ysort.add_child(forge)
 
 	var wall: WordWall = WORD_WALL_SCENE.instantiate() as WordWall

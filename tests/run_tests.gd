@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 31
+const EXPECTED_CHECKS: int = 33
 
 var _passed: int = 0
 var _failed: int = 0
@@ -19,6 +19,7 @@ func _ready() -> void:
 	_test_act3_scenes_and_boss()
 	_test_act4_scenes_and_syllables()
 	_test_act5_and_branching_epilogues()
+	_test_visual_polish_and_animation()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -418,6 +419,52 @@ func _test_act5_and_branching_epilogues() -> void:
 		all_reg_scenes_exist and CampaignRegistry.REGIONS.size() == 11,
 		"Todas as 11 cenas de regiao da campanha completa existem no CampaignRegistry"
 	)
+
+
+func _test_visual_polish_and_animation() -> void:
+	var sheets_ok: bool = true
+	for s_path: String in [
+		"res://src/assets/sprites/kaelen_espadachim_anim.png",
+		"res://src/assets/sprites/kaelen_guerreiro_anim.png",
+		"res://src/assets/sprites/kaelen_arcanista_anim.png",
+		"res://src/assets/sprites/frost_wraith_anim.png",
+		"res://src/assets/sprites/desert_automaton_anim.png",
+		"res://src/assets/sprites/spore_wraith_anim.png",
+		"res://src/assets/sprites/eclipse_zealot_anim.png",
+		"res://src/assets/sprites/ash_warden_anim.png",
+		"res://src/assets/sprites/entity_shadow.png",
+		"res://src/assets/sprites/dust_puff.png",
+		"res://src/assets/sprites/impact_ring.png",
+	]:
+		if load(s_path) == null:
+			sheets_ok = false
+	_expect(sheets_ok, "Spritesheets animados 4-direcoes (Kaelen/inimigos) e VFX carregam")
+
+	var p_pk: PackedScene = load("res://src/entities/player/player.tscn") as PackedScene
+	var p: Player = p_pk.instantiate() as Player
+	var anim_ok: bool = false
+	if p != null:
+		add_child(p)
+		var has_shadow: bool = p.get_node_or_null("GroundShadow") != null
+		p.facing_dir = Vector2.DOWN
+		p.update_sprite_pose(&"walk", 0.05)
+		var f_down: int = p.sprite.frame
+		p.facing_dir = Vector2.RIGHT
+		p.update_sprite_pose(&"walk", 0.15)
+		var f_side: int = p.sprite.frame
+		p.facing_dir = Vector2.UP
+		p.update_sprite_pose(&"walk", 0.25)
+		var f_up: int = p.sprite.frame
+		anim_ok = (
+			has_shadow
+			and p.sprite.hframes == 6
+			and p.sprite.vframes == 4
+			and f_down != f_side
+			and f_side != f_up
+		)
+		remove_child(p)
+		p.free()
+	_expect(anim_ok, "Player anima 4 direcoes com GroundShadow separado sem flutuar")
 
 
 func _inc_counter(arr: Array[int]) -> void:
