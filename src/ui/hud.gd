@@ -182,7 +182,7 @@ func _build_ui() -> void:
 	num_row.add_child(_make_icon(ICON_HP))
 	_hp_label = Label.new()
 	_hp_label.text = "100/100"
-	UiStyleHelper.style_label(_hp_label, 6, UiStyleHelper.COL_TEXT, true)
+	UiStyleHelper.style_label(_hp_label, 7, UiStyleHelper.COL_TEXT, true)
 	num_row.add_child(_hp_label)
 
 	var sp1: Control = Control.new()
@@ -193,7 +193,7 @@ func _build_ui() -> void:
 	num_row.add_child(_make_icon(ICON_CORE))
 	_score_label = Label.new()
 	_score_label.text = "0"
-	UiStyleHelper.style_label(_score_label, 6, UiStyleHelper.COL_GOLD, true)
+	UiStyleHelper.style_label(_score_label, 7, UiStyleHelper.COL_GOLD, true)
 	num_row.add_child(_score_label)
 
 	# Layered HP bar (trailing white/gold ghost bar underneath vibrant HP bar)
@@ -236,20 +236,32 @@ func _build_ui() -> void:
 	hud_left.add_child(thumb)
 
 	_bm3_label = Label.new()
-	_bm3_label.position = Vector2(36.0, 34.0)
+	_bm3_label.position = Vector2(92.0, 35.0)
 	_bm3_label.text = ""
 	UiStyleHelper.style_label(_bm3_label, 7, UiStyleHelper.COL_GOLD, true)
 	_bm3_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
 	_bm3_label.add_theme_constant_override(&"outline_size", 2)
 	hud_left.add_child(_bm3_label)
 
+	var gear_pill: PanelContainer = PanelContainer.new()
+	gear_pill.position = Vector2(2.0, 35.0)
+	gear_pill.focus_mode = Control.FOCUS_NONE
+	gear_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gear_sb: StyleBoxFlat = StyleBoxFlat.new()
+	gear_sb.bg_color = Color(0.05, 0.07, 0.13, 0.88)
+	gear_sb.border_color = UiStyleHelper.COL_GOLD_DIM
+	gear_sb.set_border_width_all(1)
+	gear_sb.content_margin_left = 4.0
+	gear_sb.content_margin_right = 4.0
+	gear_sb.content_margin_top = 1.0
+	gear_sb.content_margin_bottom = 1.0
+	gear_pill.add_theme_stylebox_override(&"panel", gear_sb)
+	hud_left.add_child(gear_pill)
+
 	_gear_label = Label.new()
-	_gear_label.position = Vector2(4.0, 35.0)
 	_gear_label.text = "OSMIUM"
-	UiStyleHelper.style_label(_gear_label, 6, Color(0.70, 0.90, 1.0, 0.95), true)
-	_gear_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
-	_gear_label.add_theme_constant_override(&"outline_size", 2)
-	hud_left.add_child(_gear_label)
+	UiStyleHelper.style_label(_gear_label, 6, Color(0.75, 0.94, 1.0, 1.0), true)
+	gear_pill.add_child(_gear_label)
 
 	_combo_label = Label.new()
 	_combo_label.position = Vector2(10.0, 48.0)
@@ -261,24 +273,24 @@ func _build_ui() -> void:
 
 	# Slim top-right objective strip
 	var obj_panel: PanelContainer = PanelContainer.new()
-	obj_panel.position = Vector2(316.0, 6.0)
-	obj_panel.custom_minimum_size = Vector2(158.0, 24.0)
+	obj_panel.position = Vector2(298.0, 6.0)
+	obj_panel.custom_minimum_size = Vector2(176.0, 28.0)
 	obj_panel.focus_mode = Control.FOCUS_NONE
 	obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var obj_sb: StyleBoxFlat = StyleBoxFlat.new()
-	obj_sb.bg_color = Color(0.05, 0.07, 0.13, 0.78)
+	obj_sb.bg_color = Color(0.05, 0.07, 0.13, 0.88)
 	obj_sb.border_color = UiStyleHelper.COL_GOLD_DIM
 	obj_sb.set_border_width_all(1)
 	obj_sb.border_width_top = 2
 	obj_sb.content_margin_left = 6.0
 	obj_sb.content_margin_right = 6.0
-	obj_sb.content_margin_top = 2.0
+	obj_sb.content_margin_top = 3.0
 	obj_sb.content_margin_bottom = 3.0
 	obj_panel.add_theme_stylebox_override(&"panel", obj_sb)
 	add_child(obj_panel)
 
 	var obj_v: VBoxContainer = VBoxContainer.new()
-	obj_v.add_theme_constant_override(&"separation", 1)
+	obj_v.add_theme_constant_override(&"separation", 2)
 	obj_panel.add_child(obj_v)
 
 	var obj_hdr_row: HBoxContainer = HBoxContainer.new()
@@ -286,7 +298,7 @@ func _build_ui() -> void:
 
 	_region_label = Label.new()
 	_region_label.text = "GEADA RUBRA"
-	UiStyleHelper.style_label(_region_label, 6, UiStyleHelper.COL_GOLD, true)
+	UiStyleHelper.style_label(_region_label, 7, UiStyleHelper.COL_GOLD, true)
 	obj_hdr_row.add_child(_region_label)
 
 	var sp2: Control = Control.new()
@@ -296,13 +308,13 @@ func _build_ui() -> void:
 
 	_compass_label = Label.new()
 	_compass_label.text = ""
-	UiStyleHelper.style_label(_compass_label, 6, Color(0.55, 0.94, 1.0, 1.0), true)
+	UiStyleHelper.style_label(_compass_label, 7, Color(0.55, 0.94, 1.0, 1.0), true)
 	obj_hdr_row.add_child(_compass_label)
 
 	_objective_label = Label.new()
 	_objective_label.text = "Fale com Sabio Aldric."
 	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiStyleHelper.style_label(_objective_label, 6, Color(0.92, 0.95, 1.0, 0.95))
+	UiStyleHelper.style_label(_objective_label, 7, Color(0.95, 0.97, 1.0, 0.98))
 	obj_v.add_child(_objective_label)
 
 	# Sleek bottom-center Boss HP Bar with trailing ghost drain
@@ -408,7 +420,7 @@ func _build_ui() -> void:
 	_dlg_text = Label.new()
 	_dlg_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dlg_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	UiStyleHelper.style_label(_dlg_text, 8, Color(0.14, 0.10, 0.09, 1.0))
+	UiStyleHelper.style_label(_dlg_text, 9, Color(0.14, 0.10, 0.09, 1.0))
 	dlg_v.add_child(_dlg_text)
 
 	var dlg_prompt: Label = Label.new()

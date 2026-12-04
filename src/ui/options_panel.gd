@@ -15,6 +15,7 @@ var _amb_slider: HSlider
 var _ui_slider: HSlider
 var _fs_check: CheckBox
 var _crt_check: CheckBox
+var _crt_slider: HSlider
 var _close_btn: Button
 
 
@@ -77,11 +78,31 @@ func _build_ui() -> void:
 	vbox.add_child(_fs_check)
 
 	_crt_check = CheckBox.new()
-	_crt_check.text = "Filtro CRT Opcional (Scanlines)"
+	_crt_check.text = "Filtro CRT Sony PVM (F10)"
 	_crt_check.add_theme_font_size_override(&"font_size", 9)
 	_crt_check.toggled.connect(_on_crt_toggled)
 	_crt_check.focus_entered.connect(_play_move)
 	vbox.add_child(_crt_check)
+
+	var crt_row: HBoxContainer = HBoxContainer.new()
+	crt_row.add_theme_constant_override(&"separation", 6)
+	vbox.add_child(crt_row)
+
+	var crt_lbl: Label = Label.new()
+	crt_lbl.text = "Intensidade CRT"
+	crt_lbl.custom_minimum_size = Vector2(92.0, 0.0)
+	UiStyleHelper.style_label(crt_lbl, 8, UiStyleHelper.COL_TEXT)
+	crt_row.add_child(crt_lbl)
+
+	_crt_slider = HSlider.new()
+	_crt_slider.min_value = 0.4
+	_crt_slider.max_value = 1.4
+	_crt_slider.step = 0.1
+	_crt_slider.custom_minimum_size = Vector2(120.0, 12.0)
+	_crt_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_crt_slider.value_changed.connect(_on_crt_intensity_changed)
+	_crt_slider.focus_entered.connect(_play_move)
+	crt_row.add_child(_crt_slider)
 
 	_close_btn = Button.new()
 	_close_btn.text = "Voltar"
@@ -98,6 +119,7 @@ func _build_ui() -> void:
 		_ui_slider,
 		_fs_check,
 		_crt_check,
+		_crt_slider,
 		_close_btn,
 	]
 	_focus_guard.bind_vertical_cycle(cycle)
@@ -135,7 +157,8 @@ func _load_values() -> void:
 	_amb_slider.set_value_no_signal(float(SaveManager.get_setting("audio", "ambience", 0.65)))
 	_ui_slider.set_value_no_signal(float(SaveManager.get_setting("audio", "ui", 0.80)))
 	_fs_check.set_pressed_no_signal(bool(SaveManager.get_setting("video", "fullscreen", false)))
-	_crt_check.set_pressed_no_signal(bool(SaveManager.get_setting("video", "crt", false)))
+	_crt_check.set_pressed_no_signal(bool(SaveManager.get_setting("video", "crt_pvm", true)))
+	_crt_slider.set_value_no_signal(float(SaveManager.get_setting("video", "crt_intensity", 1.0)))
 
 
 func _on_bus_slider_changed(val: float, key: String, bus_name: StringName) -> void:
@@ -154,7 +177,13 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 func _on_crt_toggled(enabled: bool) -> void:
 	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
 	EventBus.crt_toggled.emit(enabled)
-	SaveManager.set_setting("video", "crt", enabled)
+	SaveManager.set_setting("video", "crt_pvm", enabled)
+	SaveManager.save_settings()
+
+
+func _on_crt_intensity_changed(val: float) -> void:
+	GameManager.apply_crt_intensity(val)
+	SaveManager.set_setting("video", "crt_intensity", val)
 	SaveManager.save_settings()
 
 

@@ -29,6 +29,7 @@ var _transition_rect: ColorRect
 var _transition_mat: ShaderMaterial
 var _crt_layer: CanvasLayer
 var _crt_rect: ColorRect
+var _crt_mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -58,6 +59,17 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_fullscreen"):
 		toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"toggle_crt"):
+		var next_crt: bool = not (_crt_rect != null and _crt_rect.visible)
+		apply_crt(next_crt)
+		SaveManager.set_setting("video", "crt_pvm", next_crt)
+		SaveManager.save_settings()
+		EventBus.banner_requested.emit(
+			"FILTRO CRT: %s" % ("ATIVADO" if next_crt else "DESATIVADO"),
+			"Pressione F10 a qualquer momento para alternar o filtro CRT PVM.",
+			2.0
+		)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause"):
 		if current_state == GameState.PLAYING:
@@ -99,6 +111,11 @@ func toggle_fullscreen() -> void:
 func apply_crt(enabled: bool) -> void:
 	if _crt_rect != null:
 		_crt_rect.visible = enabled
+
+
+func apply_crt_intensity(value: float) -> void:
+	if _crt_mat != null:
+		_crt_mat.set_shader_parameter(&"intensity", clampf(value, 0.25, 1.5))
 
 
 func reset_run(style_id: String = "") -> void:
@@ -341,7 +358,9 @@ func _build_crt_overlay() -> void:
 	if ResourceLoader.exists(CRT_SHADER_PATH):
 		var sh: Shader = load(CRT_SHADER_PATH) as Shader
 		if sh != null:
-			var mat: ShaderMaterial = ShaderMaterial.new()
-			mat.shader = sh
-			_crt_rect.material = mat
+			_crt_mat = ShaderMaterial.new()
+			_crt_mat.resource_local_to_scene = true
+			_crt_mat.shader = sh
+			_crt_mat.set_shader_parameter(&"intensity", 1.0)
+			_crt_rect.material = _crt_mat
 	_crt_layer.add_child(_crt_rect)

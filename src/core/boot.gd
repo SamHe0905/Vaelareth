@@ -11,9 +11,11 @@ func _ready() -> void:
 	AudioManager.set_bus_volume(&"UI", float(SaveManager.get_setting("audio", "ui", 0.80)))
 
 	var fs_enabled: bool = bool(SaveManager.get_setting("video", "fullscreen", false))
-	var crt_enabled: bool = bool(SaveManager.get_setting("video", "crt", false))
+	var crt_enabled: bool = bool(SaveManager.get_setting("video", "crt_pvm", true))
+	var crt_strength: float = float(SaveManager.get_setting("video", "crt_intensity", 1.0))
 	GameManager.apply_fullscreen(fs_enabled)
 	GameManager.apply_crt(crt_enabled)
+	GameManager.apply_crt_intensity(crt_strength)
 	call_deferred(&"_go_to_menu")
 
 

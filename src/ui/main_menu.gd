@@ -157,7 +157,7 @@ func _build_ui() -> void:
 	var footer: Label = Label.new()
 	footer.text = (
 		"WASD: MOVER | J: COMBO | K: DASH | "
-		+ "L/Q: BM3 | E: INTERAGIR | F11: FULLSCREEN"
+		+ "L/Q: BM3 | E: INTERAGIR | F10: CRT | F11: FULLSCREEN"
 	)
 	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_top = -13.0
@@ -172,8 +172,8 @@ func _build_ui() -> void:
 	_options_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_options_panel.offset_left = -165.0
 	_options_panel.offset_right = 165.0
-	_options_panel.offset_top = -105.0
-	_options_panel.offset_bottom = 105.0
+	_options_panel.offset_top = -114.0
+	_options_panel.offset_bottom = 114.0
 	_options_panel.dismissed.connect(_on_options_dismissed)
 	add_child(_options_panel)
 

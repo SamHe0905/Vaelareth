@@ -72,8 +72,8 @@ func _build_ui() -> void:
 	_options_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_options_panel.offset_left = -165.0
 	_options_panel.offset_right = 165.0
-	_options_panel.offset_top = -105.0
-	_options_panel.offset_bottom = 105.0
+	_options_panel.offset_top = -114.0
+	_options_panel.offset_bottom = 114.0
 	_options_panel.dismissed.connect(_on_options_dismissed)
 	add_child(_options_panel)
 
