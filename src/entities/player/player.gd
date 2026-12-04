@@ -104,6 +104,9 @@ func _ready() -> void:
 	sprite.flip_h = _default_faces_left
 	_setup_flash_material()
 	_build_bm3_runes()
+	var combat_fx: PlayerCombatOverlay = PlayerCombatOverlay.new()
+	combat_fx.player_ref = self
+	add_child(combat_fx)
 
 	slash_sprite.texture = SLASH_TEX
 	slash_sprite.hframes = 3
@@ -704,6 +707,11 @@ func _on_hitbox_confirmed(target: Area2D) -> void:
 		or bm3_active
 		or (style_data != null and style_data.style_id == "guerreiro_midreth")
 	)
+	var t_owner: Node = target.get_parent()
+	if t_owner != null and t_owner.get_parent() is CampaignBoss:
+		(t_owner.get_parent() as CampaignBoss).add_poise_damage(24.0 if is_heavy else 13.0)
+	elif t_owner is CampaignBoss:
+		(t_owner as CampaignBoss).add_poise_damage(24.0 if is_heavy else 13.0)
 	EventBus.hitstop_requested.emit(0.052 if is_heavy else 0.028)
 	EventBus.camera_shake_requested.emit(3.2 if is_heavy else 1.8, 0.12)
 	var spark_col: Color = (

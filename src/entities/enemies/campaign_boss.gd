@@ -31,6 +31,8 @@ const SFX_BLAST: AudioStream = preload("res://src/assets/sfx/sfx_eclipse_blast.w
 var anchor_pos: Vector2 = Vector2.ZERO
 var phase: int = 1
 var stagger_timer: float = 0.0
+var max_poise: float = 100.0
+var current_poise: float = 0.0
 
 var _time: float = 0.0
 var _attack_timer: float = 1.8
@@ -94,6 +96,7 @@ func _ready() -> void:
 	EventBus.sfx_requested.emit(SFX_ROAR if is_flying else SFX_BLAST, 0.0)
 	EventBus.camera_shake_requested.emit(4.8, 0.36)
 	EventBus.boss_encounter_started.emit(display_name, health_component.max_hp)
+	EventBus.boss_poise_changed.emit(0.0, max_poise, false)
 
 
 func _physics_process(delta: float) -> void:
@@ -113,10 +116,16 @@ func _physics_process(delta: float) -> void:
 	if stagger_timer > 0.0:
 		stagger_timer = maxf(0.0, stagger_timer - delta)
 		body_sprite.modulate = Color(1.0, 0.90, 0.45, 1.0)
+		EventBus.boss_poise_changed.emit(stagger_timer, 2.8, true)
 		if stagger_timer <= 0.0:
 			body_sprite.modulate = Color.WHITE
+			current_poise = 0.0
 			hitbox.activate(health_component.stats.attack_damage, 150.0)
+			EventBus.boss_poise_changed.emit(0.0, max_poise, false)
 		return
+	if current_poise > 0.0:
+		current_poise = maxf(0.0, current_poise - 3.5 * delta)
+		EventBus.boss_poise_changed.emit(current_poise, max_poise, false)
 
 	EventBus.objective_target_changed.emit(global_position, true)
 
@@ -153,6 +162,16 @@ func _physics_process(delta: float) -> void:
 			body_sprite.flip_h = (player.global_position.x < global_position.x)
 
 
+func add_poise_damage(amount: float) -> void:
+	if _defeated or stagger_timer > 0.0:
+		return
+	current_poise = minf(max_poise, current_poise + amount)
+	EventBus.boss_poise_changed.emit(current_poise, max_poise, false)
+	if current_poise >= max_poise:
+		current_poise = 0.0
+		apply_stagger(2.8)
+
+
 func apply_stagger(duration: float = 2.6) -> void:
 	if _defeated:
 		return
@@ -164,6 +183,7 @@ func apply_stagger(duration: float = 2.6) -> void:
 	)
 	EventBus.impact_ring_requested.emit(global_position, Color(1.0, 0.88, 0.30, 1.0), 1.7)
 	EventBus.boss_staggered.emit(display_name, duration)
+	EventBus.boss_poise_changed.emit(stagger_timer, duration, true)
 
 
 func _trigger_unique_signature() -> void:

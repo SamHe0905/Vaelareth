@@ -34,6 +34,7 @@ var _boss_box: PanelContainer
 var _boss_name_label: Label
 var _boss_ghost_bar: ProgressBar
 var _boss_bar: ProgressBar
+var _boss_poise_bar: ProgressBar
 var _banner_panel: PanelContainer
 var _banner_title: Label
 var _banner_sub: Label
@@ -80,6 +81,7 @@ func _ready() -> void:
 	EventBus.save_notification_requested.connect(_on_save_notification)
 	EventBus.boss_encounter_started.connect(_on_boss_started)
 	EventBus.boss_health_changed.connect(_on_boss_health_changed)
+	EventBus.boss_poise_changed.connect(_on_boss_poise_changed)
 	EventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	EventBus.boss_defeated.connect(_on_boss_defeated)
 	EventBus.dialogue_requested.connect(_on_dialogue_requested)
@@ -431,6 +433,11 @@ func _build_ui() -> void:
 	_boss_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	boss_stack.add_child(_boss_bar)
 
+	_boss_poise_bar = _make_bar(Color(1.0, 0.84, 0.28, 1.0), 100.0, 3.0, true)
+	_boss_poise_bar.custom_minimum_size = Vector2(252.0, 3.0)
+	_boss_poise_bar.value = 0.0
+	boss_v.add_child(_boss_poise_bar)
+
 	# Center notification banner
 	_banner_panel = PanelContainer.new()
 	_banner_panel.position = Vector2(95.0, 52.0)
@@ -691,6 +698,16 @@ func _on_boss_health_changed(current: int, max_hp: int) -> void:
 	_boss_bar.max_value = float(max_hp)
 	_boss_ghost_bar.max_value = float(max_hp)
 	_boss_bar.value = float(current)
+
+
+func _on_boss_poise_changed(current: float, max_p: float, is_staggered: bool) -> void:
+	if _boss_poise_bar == null:
+		return
+	_boss_poise_bar.max_value = maxf(0.1, max_p)
+	_boss_poise_bar.value = clampf(current, 0.0, max_p)
+	_boss_poise_bar.modulate = (
+		Color(1.0, 0.45, 0.30, 1.0) if is_staggered else Color(1.0, 0.92, 0.44, 1.0)
+	)
 
 
 func _on_boss_phase_changed(phase_num: int, subtitle: String) -> void:

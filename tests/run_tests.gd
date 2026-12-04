@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 53
+const EXPECTED_CHECKS: int = 57
 const PLAYER_TEST_PATH: String = "res://src/entities/player/player.tscn"
 const HUD_TEST_PATH: String = "res://src/ui/hud.tscn"
 const BOSS_TEST_PATH: String = "res://src/entities/enemies/campaign_boss.tscn"
@@ -27,6 +27,7 @@ func _ready() -> void:
 	_test_expanded_scenes_and_journal()
 	_test_side_dungeons_and_puzzles()
 	_test_combat_relics_qol_and_endgame()
+	_test_combat_rework_telegraphs_aim_dodge_poise()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -880,6 +881,69 @@ func _test_combat_relics_qol_and_endgame() -> void:
 		b_ng.free()
 	GameManager.reset_run("espadachim_arcano")
 	_expect(ng_ok, "New Game+ escala HP maximo de chefes (+35% por ciclo)")
+
+
+func _test_combat_rework_telegraphs_aim_dodge_poise() -> void:
+	GameManager.reset_run("espadachim_arcano")
+	var p_pk: PackedScene = load(PLAYER_TEST_PATH) as PackedScene
+	var w_pk: PackedScene = load(
+		"res://src/entities/enemies/frost_wraith/frost_wraith.tscn"
+	) as PackedScene
+	var boss_pk: PackedScene = load(BOSS_TEST_PATH) as PackedScene
+
+	var p: Player = p_pk.instantiate() as Player
+	var w: FrostWraith = w_pk.instantiate() as FrostWraith
+	var b: CampaignBoss = boss_pk.instantiate() as CampaignBoss
+	var tele_ok: bool = false
+	var aim_ok: bool = false
+	var dodge_ok: bool = false
+	var poise_ok: bool = false
+	if p != null and w != null and b != null:
+		p.position = Vector2(100.0, 100.0)
+		w.position = Vector2(150.0, 100.0)
+		b.position = Vector2(360.0, 100.0)
+		add_child(p)
+		add_child(w)
+		add_child(b)
+		var no_contact_dmg: bool = not w.hitbox.is_active
+		w.state_machine.transition_to(&"Attack")
+		var has_tele: bool = w.telegraph_overlay != null and w.telegraph_overlay.active
+		p.combat_kit.try_start_parry(p)
+		var parried_w: bool = p.combat_kit.intercept_hit(p, w.hitbox)
+		tele_ok = no_contact_dmg and has_tele and parried_w and w.stagger_timer > 1.0
+
+		p.facing_dir = Vector2.LEFT
+		var snapped: Vector2 = p.combat_kit.resolve_attack_direction(p)
+		aim_ok = snapped.x > 0.85
+
+		p.force_energy = 10.0
+		p.dash_cooldown = 0.4
+		p.combat_kit.parry_window = 0.0
+		p.combat_kit.start_perfect_dodge_window()
+		var dodged: bool = p.combat_kit.intercept_hit(p, w.hitbox)
+		dodge_ok = (
+			dodged
+			and p.force_energy > 25.0
+			and p.dash_cooldown == 0.0
+			and p.combat_kit.perfect_dodge_flash > 0.0
+		)
+
+		b.add_poise_damage(55.0)
+		var half_poise: bool = b.current_poise >= 54.0 and b.stagger_timer == 0.0
+		b.add_poise_damage(55.0)
+		poise_ok = half_poise and b.stagger_timer > 2.0
+
+		remove_child(b)
+		b.free()
+		remove_child(w)
+		w.free()
+		remove_child(p)
+		p.free()
+
+	_expect(tele_ok, "FrostWraith usa ataque telegrafado (sem esbarrao) e sofre Stagger no Parry")
+	_expect(aim_ok, "Soft Aim-Assist direciona golpes para inimigo proximo")
+	_expect(dodge_ok, "Esquiva Perfeita no Dash zera cooldown e concede Forca + slow-mo")
+	_expect(poise_ok, "Barra de Postura (Poise) de CampaignBoss quebra em Stagger aos 100%")
 
 
 func _inc_counter(arr: Array[int]) -> void:

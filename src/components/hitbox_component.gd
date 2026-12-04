@@ -7,6 +7,8 @@ signal hit_confirmed(hurtbox: Area2D)
 @export var knockback_force: float = 120.0
 @export var one_shot_per_activation: bool = true
 
+var is_active: bool = true
+
 var _hit_targets: Dictionary[int, bool] = {}
 
 
@@ -16,6 +18,7 @@ func _ready() -> void:
 
 
 func activate(override_damage: int = -1, override_kb: float = -1.0) -> void:
+	is_active = true
 	if override_damage >= 0:
 		damage = override_damage
 	if override_kb >= 0.0:
@@ -28,6 +31,7 @@ func activate(override_damage: int = -1, override_kb: float = -1.0) -> void:
 
 
 func deactivate() -> void:
+	is_active = false
 	_hit_targets.clear()
 	set_deferred(&"monitorable", false)
 	for child: Node in get_children():
@@ -36,6 +40,8 @@ func deactivate() -> void:
 
 
 func register_hit(hurtbox: Area2D) -> bool:
+	if not is_active:
+		return false
 	var target_id: int = hurtbox.get_instance_id()
 	if one_shot_per_activation and _hit_targets.has(target_id):
 		return false

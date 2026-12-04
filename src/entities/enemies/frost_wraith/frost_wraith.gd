@@ -41,6 +41,9 @@ var home_position: Vector2 = Vector2.ZERO
 var target_player: Node2D = null
 var pending_knockback: Vector2 = Vector2.ZERO
 var anim_timer: float = 0.0
+var stagger_timer: float = 0.0
+var attack_cooldown: float = 0.4
+var telegraph_overlay: EnemyTelegraphOverlay = null
 
 var _shadow_sprite: Sprite2D
 var _flash_mat: ShaderMaterial
@@ -89,15 +92,15 @@ func _ready() -> void:
 		aggro_radius = 156.0
 	_setup_flash_material()
 	_build_mini_hp_bar()
+	telegraph_overlay = EnemyTelegraphOverlay.new()
+	add_child(telegraph_overlay)
 
 	hitbox.collision_layer = 32
 	hitbox.collision_mask = 0
 	hitbox.one_shot_per_activation = false
-	var base_dmg: int = custom_damage if custom_damage > 0 else STATS_RES.attack_damage
-	if GameManager.ng_plus_cycle > 0:
-		base_dmg = int(roundf(float(base_dmg) * (1.0 + float(GameManager.ng_plus_cycle) * 0.20)))
-	hitbox.damage = base_dmg
+	hitbox.damage = get_attack_damage()
 	hitbox.knockback_force = STATS_RES.knockback_force
+	hitbox.deactivate()
 
 	hurtbox.collision_layer = 64
 	hurtbox.collision_mask = 8
@@ -115,6 +118,15 @@ func _physics_process(delta: float) -> void:
 			_slow_factor = 0.0
 	if _mark_timer > 0.0:
 		_mark_timer = maxf(0.0, _mark_timer - delta)
+	if attack_cooldown > 0.0:
+		attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	if stagger_timer > 0.0:
+		stagger_timer = maxf(0.0, stagger_timer - delta)
+		sprite.modulate = Color(1.0, 0.92, 0.48, 1.0)
+		if stagger_timer <= 0.0:
+			sprite.modulate = custom_tint
+			if telegraph_overlay != null:
+				telegraph_overlay.set_staggered(false)
 	var spring_t: float = 1.0 - exp(-18.0 * delta)
 	_visual_scale = _visual_scale.lerp(_target_scale, spring_t)
 	_visual_rot = lerpf(_visual_rot, _target_rot, spring_t)
@@ -125,6 +137,31 @@ func _physics_process(delta: float) -> void:
 func get_move_speed() -> float:
 	var base_spd: float = custom_speed if custom_speed > 0.0 else STATS_RES.move_speed
 	return base_spd * (1.0 - clampf(_slow_factor, 0.0, 0.70))
+
+
+func get_attack_damage() -> int:
+	var base_dmg: int = custom_damage if custom_damage > 0 else STATS_RES.attack_damage
+	if GameManager.ng_plus_cycle > 0:
+		base_dmg = int(roundf(float(base_dmg) * (1.0 + float(GameManager.ng_plus_cycle) * 0.20)))
+	return base_dmg
+
+
+func apply_stagger(duration: float = 1.8) -> void:
+	if health_component.is_dead:
+		return
+	stagger_timer = maxf(stagger_timer, duration)
+	hitbox.deactivate()
+	clear_telegraph()
+	if telegraph_overlay != null:
+		telegraph_overlay.set_staggered(true)
+	EventBus.damage_number_requested.emit(
+		global_position + Vector2(0.0, -28.0), "STAGGER!", Color(1.0, 0.90, 0.32, 1.0), true
+	)
+
+
+func clear_telegraph() -> void:
+	if telegraph_overlay != null:
+		telegraph_overlay.clear_telegraph()
 
 
 func configure_variant(
@@ -362,7 +399,10 @@ func _set_flash(val: float) -> void:
 
 
 func _on_damaged(amount: int, knockback: Vector2) -> void:
-	if _mark_timer > 0.0 and not health_component.is_dead:
+	if stagger_timer > 0.0 and not health_component.is_dead:
+		var st_bonus: int = maxi(1, int(roundf(float(amount) * 0.50)))
+		health_component.set_current_hp(maxi(1, health_component.current_hp - st_bonus))
+	elif _mark_timer > 0.0 and not health_component.is_dead:
 		var bonus: int = maxi(1, int(roundf(float(amount) * 0.15)))
 		health_component.set_current_hp(maxi(1, health_component.current_hp - bonus))
 	var kb_mult: float = 0.45 if archetype == Archetype.HEAVY_SLAMMER else 1.0

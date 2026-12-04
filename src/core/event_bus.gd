@@ -104,3 +104,5 @@ signal relics_changed
 signal parry_succeeded(world_pos: Vector2)
 @warning_ignore("unused_signal")
 signal boss_staggered(boss_name: String, duration: float)
+@warning_ignore("unused_signal")
+signal boss_poise_changed(current: float, max_poise: float, is_staggered: bool)

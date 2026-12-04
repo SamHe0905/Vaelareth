@@ -10,10 +10,14 @@ const ASTRAL_BOLT_SCENE: PackedScene = preload("res://src/entities/player/astral
 
 const BASE_PARRY_WINDOW: float = 0.24
 const PARRY_COOLDOWN: float = 0.62
+const PERFECT_DODGE_WINDOW: float = 0.18
 const CHARGE_THRESHOLD: float = 0.38
 
 var parry_window: float = 0.0
+var parry_window_max: float = BASE_PARRY_WINDOW
 var parry_cooldown: float = 0.0
+var perfect_dodge_window: float = 0.0
+var perfect_dodge_flash: float = 0.0
 var charge_time: float = 0.0
 var is_charging: bool = false
 var _charge_ready_pinged: bool = false
@@ -24,6 +28,10 @@ func tick(player: Player, delta: float) -> void:
 		parry_window = maxf(0.0, parry_window - delta)
 	if parry_cooldown > 0.0:
 		parry_cooldown = maxf(0.0, parry_cooldown - delta)
+	if perfect_dodge_window > 0.0:
+		perfect_dodge_window = maxf(0.0, perfect_dodge_window - delta)
+	if perfect_dodge_flash > 0.0:
+		perfect_dodge_flash = maxf(0.0, perfect_dodge_flash - delta)
 
 	if GameManager.current_state != GameManager.GameState.PLAYING or player.health_component.is_dead:
 		is_charging = false
@@ -56,11 +64,55 @@ func is_parrying() -> bool:
 	return parry_window > 0.0
 
 
+func start_perfect_dodge_window() -> void:
+	perfect_dodge_window = PERFECT_DODGE_WINDOW
+
+
+func resolve_attack_direction(player: Player) -> Vector2:
+	var move_in: Vector2 = player.get_move_input()
+	var fallback: Vector2 = (
+		move_in.normalized() if move_in.length_squared() > 0.01 else player.facing_dir.normalized()
+	)
+	if fallback.length_squared() < 0.01:
+		fallback = Vector2.DOWN
+	var parent: Node = player.get_parent()
+	if parent == null:
+		return fallback
+
+	var best_dir: Vector2 = fallback
+	var best_score: float = 9999.0
+	for child: Node in parent.get_children():
+		if not (child is FrostWraith or child is CampaignBoss or child is KravokVeyr):
+			continue
+		var hc: HealthComponent = child.get_node_or_null("HealthComponent") as HealthComponent
+		if hc == null or hc.is_dead:
+			continue
+		var n2d: Node2D = child as Node2D
+		var diff: Vector2 = n2d.global_position - player.global_position
+		var dist: float = diff.length()
+		if dist < 1.0 or dist > 120.0:
+			continue
+		var dir_to: Vector2 = diff / dist
+		if move_in.length_squared() > 0.01:
+			var align: float = dir_to.dot(move_in.normalized())
+			if align < 0.15 and dist > 58.0:
+				continue
+			var score: float = dist * (1.25 - align * 0.45)
+			if score < best_score:
+				best_score = score
+				best_dir = dir_to
+		elif dist < best_score:
+			best_score = dist
+			best_dir = dir_to
+	return best_dir
+
+
 func try_start_parry(player: Player) -> bool:
 	if parry_cooldown > 0.0 or player.health_component.is_dead:
 		return false
 	var mods: Dictionary = GameManager.progression.get_combat_modifiers()
-	parry_window = BASE_PARRY_WINDOW + float(mods.get("parry_window_flat", 0.0))
+	parry_window_max = BASE_PARRY_WINDOW + float(mods.get("parry_window_flat", 0.0))
+	parry_window = parry_window_max
 	parry_cooldown = PARRY_COOLDOWN
 	player.apply_squash(0.88, 1.14)
 	AudioManager.play_sfx_pitched(SFX_GUARD, 1.35, 0.03)
@@ -71,8 +123,16 @@ func try_start_parry(player: Player) -> bool:
 
 
 func intercept_hit(player: Player, incoming_hitbox: HitboxComponent) -> bool:
-	if parry_window <= 0.0 or player.health_component.is_dead:
+	if player.health_component.is_dead:
 		return false
+	if parry_window > 0.0:
+		return _execute_parry(player, incoming_hitbox)
+	if perfect_dodge_window > 0.0:
+		return _execute_perfect_dodge(player)
+	return false
+
+
+func _execute_parry(player: Player, incoming_hitbox: HitboxComponent) -> bool:
 	parry_window = 0.0
 	parry_cooldown = 0.0
 	var mods: Dictionary = GameManager.progression.get_combat_modifiers()
@@ -80,7 +140,7 @@ func intercept_hit(player: Player, incoming_hitbox: HitboxComponent) -> bool:
 	player.add_energy(energy_gain)
 	player.combo_hits += 2
 	player.combo_hits_timer = Player.COMBO_DECAY
-	player.health_component.trigger_invulnerability(0.32)
+	player.health_component.trigger_invulnerability(0.34)
 	EventBus.combo_updated.emit(player.combo_hits, 1.0)
 	EventBus.hitstop_requested.emit(0.062)
 	EventBus.camera_shake_requested.emit(4.6, 0.22)
@@ -95,11 +155,32 @@ func intercept_hit(player: Player, incoming_hitbox: HitboxComponent) -> bool:
 	if owner_node is FrostBolt:
 		var bolt: FrostBolt = owner_node as FrostBolt
 		bolt.reflect_back(maxi(36, player.get_attack_damage(2) * 2))
+	elif owner_node is FrostWraith:
+		var wraith: FrostWraith = owner_node as FrostWraith
+		wraith.apply_stagger(1.8)
 	elif owner_node != null and owner_node.get_parent() is CampaignBoss:
 		var boss: CampaignBoss = owner_node.get_parent() as CampaignBoss
-		boss.apply_stagger(2.6)
+		boss.add_poise_damage(100.0)
 	elif owner_node is CampaignBoss:
-		(owner_node as CampaignBoss).apply_stagger(2.6)
+		(owner_node as CampaignBoss).add_poise_damage(100.0)
+	return true
+
+
+func _execute_perfect_dodge(player: Player) -> bool:
+	perfect_dodge_window = 0.0
+	perfect_dodge_flash = 0.25
+	player.dash_cooldown = 0.0
+	player.add_energy(22.0)
+	player.combo_hits += 1
+	player.combo_hits_timer = Player.COMBO_DECAY
+	player.set_skill_cd(0, maxf(0.0, player.get_skill_cd(0) - 1.0), 4.0)
+	player.set_skill_cd(1, maxf(0.0, player.get_skill_cd(1) - 1.0), 4.0)
+	EventBus.combo_updated.emit(player.combo_hits, 1.0)
+	GameManager.trigger_slowmo(0.22, 0.26)
+	AudioManager.play_sfx_pitched(SFX_PARRY, 1.52, 0.03)
+	var pos: Vector2 = player.global_position + Vector2(0.0, -14.0)
+	EventBus.impact_ring_requested.emit(pos, Color(0.36, 0.96, 1.0, 1.0), 1.45)
+	EventBus.damage_number_requested.emit(pos, "ESQUIVA!", Color(0.42, 0.96, 1.0, 1.0), true)
 	return true
 
 
@@ -107,9 +188,8 @@ func execute_charged_attack(player: Player) -> void:
 	if player.get_parent() == null:
 		return
 	var sid: String = player.style_data.style_id if player.style_data != null else "espadachim_arcano"
-	var dir_n: Vector2 = player.facing_dir.normalized()
-	if dir_n.length_squared() < 0.01:
-		dir_n = Vector2.DOWN
+	var dir_n: Vector2 = resolve_attack_direction(player)
+	player.facing_dir = dir_n
 	var base_dmg: int = maxi(20, int(roundf(float(player.get_attack_damage(2)) * 1.65)))
 	var col: Color = Color(1.0, 0.86, 0.32, 1.0)
 
@@ -208,5 +288,7 @@ func _damage_enemies_in_radius(player: Player, center: Vector2, radius: float, d
 			var kb_dir: Vector2 = (n2d.global_position - center).normalized()
 			if hc.take_damage(dmg, kb_dir * 180.0):
 				hits += 1
+				if child is CampaignBoss:
+					(child as CampaignBoss).add_poise_damage(38.0)
 	if hits > 0:
 		player.on_skill_hit_enemies(hits)

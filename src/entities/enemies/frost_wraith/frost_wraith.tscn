@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/entities/enemies/frost_wraith/frost_wraith.gd" id="1_w"]
 [ext_resource type="Script" path="res://src/components/health_component.gd" id="2_h"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/components/state_machine.gd" id="5_sm"]
 [ext_resource type="Script" path="res://src/entities/enemies/frost_wraith/states/wraith_patrol.gd" id="6_p"]
 [ext_resource type="Script" path="res://src/entities/enemies/frost_wraith/states/wraith_chase.gd" id="7_c"]
+[ext_resource type="Script" path="res://src/entities/enemies/frost_wraith/states/wraith_attack.gd" id="10_a"]
 [ext_resource type="Script" path="res://src/entities/enemies/frost_wraith/states/wraith_hurt.gd" id="8_hr"]
 [ext_resource type="Script" path="res://src/entities/enemies/frost_wraith/states/wraith_dead.gd" id="9_d"]
 
@@ -62,6 +63,9 @@ script = ExtResource("6_p")
 
 [node name="Chase" type="Node" parent="StateMachine"]
 script = ExtResource("7_c")
+
+[node name="Attack" type="Node" parent="StateMachine"]
+script = ExtResource("10_a")
 
 [node name="Hurt" type="Node" parent="StateMachine"]
 script = ExtResource("8_hr")

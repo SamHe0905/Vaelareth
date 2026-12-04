@@ -21,9 +21,7 @@ func enter(_prev_state: StringName) -> void:
 	_struck = false
 	_queued_next = false
 
-	var move_dir: Vector2 = p.get_move_input()
-	if move_dir.length_squared() > 0.01:
-		p.facing_dir = move_dir.normalized()
+	p.facing_dir = p.combat_kit.resolve_attack_direction(p)
 
 	# Anticipation windup squash
 	p.velocity = -p.facing_dir * 18.0

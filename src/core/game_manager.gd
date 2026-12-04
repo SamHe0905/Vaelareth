@@ -101,6 +101,13 @@ func trigger_hitstop(duration_sec: float) -> void:
 	Engine.time_scale = 0.08
 
 
+func trigger_slowmo(duration_sec: float, scale_val: float = 0.25) -> void:
+	if DisplayServer.get_name() == "headless" or current_state != GameState.PLAYING:
+		return
+	_hitstop_remaining = maxf(_hitstop_remaining, clampf(duration_sec, 0.08, 0.35))
+	Engine.time_scale = clampf(scale_val, 0.15, 0.65)
+
+
 func apply_fullscreen(enabled: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return

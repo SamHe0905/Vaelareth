@@ -59,9 +59,8 @@ func compute_cooldown(info: Dictionary) -> float:
 func _execute_skill(player: Player, skill_id: String, info: Dictionary) -> void:
 	var dmg_mult: float = float(info.get("damage_mult", 1.5))
 	var dmg: int = player.compute_skill_damage(dmg_mult)
-	var dir: Vector2 = player.facing_dir.normalized()
-	if dir.length_squared() < 0.01:
-		dir = Vector2.RIGHT
+	var dir: Vector2 = player.combat_kit.resolve_attack_direction(player)
+	player.facing_dir = dir
 
 	if skill_id == "corte_astral":
 		_cast_corte_astral(player, dir, dmg)

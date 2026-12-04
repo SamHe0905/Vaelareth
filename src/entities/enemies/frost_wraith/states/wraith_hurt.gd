@@ -10,6 +10,8 @@ func enter(_prev_state: StringName) -> void:
 	if w == null:
 		return
 	_elapsed = 0.0
+	w.hitbox.deactivate()
+	w.clear_telegraph()
 	w.velocity = w.pending_knockback
 	w.set_anim_pose(&"hurt", 0.0)
 

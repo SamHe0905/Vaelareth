@@ -19,6 +19,7 @@ func enter(_prev_state: StringName) -> void:
 	_dash_dir = inp.normalized() if inp.length_squared() > 0.01 else p.facing_dir.normalized()
 	p.facing_dir = _dash_dir
 	p.dash_cooldown = p.get_dash_cooldown_duration()
+	p.combat_kit.start_perfect_dodge_window()
 	p.health_component.trigger_invulnerability(DASH_DURATION + 0.08 + p.get_dash_iframe_bonus())
 	if GameManager.progression.has_skill("passo_fantasma") and p.get_parent() != null:
 		for node: Node in p.get_parent().get_children():
