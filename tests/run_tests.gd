@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 13
+const EXPECTED_CHECKS: int = 16
 
 var _passed: int = 0
 var _failed: int = 0
@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_state_machine_transitions()
 	_test_audio_buses_present()
 	_test_act1_scenes_boot_clean()
+	_test_polish_systems()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -137,6 +138,39 @@ func _test_act1_scenes_boot_clean() -> void:
 	_expect(lvl_ok and has_player, "GeadaRubraLevel instancia com Kaelen no grupo player")
 	_expect(has_camera, "GeadaRubraLevel instancia com PixelCamera no ciclo de fisica")
 	AudioManager.stop_all()
+
+
+func _test_polish_systems() -> void:
+	var title_tex: Texture2D = load("res://src/assets/sprites/title_bg.png") as Texture2D
+	var w_sheet: Texture2D = load("res://src/assets/sprites/kaelen_guerreiro_sheet.png") as Texture2D
+	var a_sheet: Texture2D = load("res://src/assets/sprites/kaelen_arcanista_sheet.png") as Texture2D
+	_expect(
+		title_tex != null and w_sheet != null and a_sheet != null,
+		"Assets polidos (title_bg + 3 estilos Kaelen) carregam"
+	)
+
+	var boss_packed: PackedScene = load(
+		"res://src/entities/enemies/kravok_veyr/kravok_veyr.tscn"
+	) as PackedScene
+	var boss: KravokVeyr = boss_packed.instantiate() as KravokVeyr
+	var entered_p2: bool = false
+	if boss != null:
+		add_child(boss)
+		boss.health_component.take_damage(130, Vector2.ZERO)
+		entered_p2 = (boss.phase == 2)
+		remove_child(boss)
+		boss.free()
+	_expect(entered_p2, "KravokVeyr ativa Fase 2 abaixo de 50% HP")
+
+	var crate_packed: PackedScene = load("res://src/world/destructible_crate.tscn") as PackedScene
+	var crate: DestructibleCrate = crate_packed.instantiate() as DestructibleCrate
+	var crate_ok: bool = false
+	if crate != null:
+		add_child(crate)
+		crate_ok = crate.health_component != null and crate.hurtbox != null
+		remove_child(crate)
+		crate.free()
+	_expect(crate_ok, "DestructibleCrate instancia com HealthComponent e Hurtbox")
 
 
 func _inc_counter(arr: Array[int]) -> void:

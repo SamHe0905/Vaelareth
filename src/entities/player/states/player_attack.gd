@@ -1,9 +1,9 @@
 extends State
 
-const ATTACK_DURATION: float = 0.20
 const HITBOX_START: float = 0.03
-const HITBOX_END: float = 0.14
 
+var _duration: float = 0.20
+var _hitbox_end: float = 0.14
 var _elapsed: float = 0.0
 var _hitbox_on: bool = false
 var _queued_next: bool = false
@@ -13,6 +13,8 @@ func enter(_prev_state: StringName) -> void:
 	var p: Player = actor as Player
 	if p == null:
 		return
+	_duration = p.get_attack_duration()
+	_hitbox_end = _duration * 0.72
 	_elapsed = 0.0
 	_hitbox_on = false
 	_queued_next = false
@@ -21,7 +23,7 @@ func enter(_prev_state: StringName) -> void:
 	if move_dir.length_squared() > 0.01:
 		p.facing_dir = move_dir.normalized()
 
-	p.velocity = p.facing_dir * 42.0
+	p.velocity = p.facing_dir * 46.0
 	p.update_sprite_frame(4)
 	p.perform_slash_vfx(p.combo_step)
 
@@ -33,7 +35,7 @@ func exit() -> void:
 	p.hitbox.deactivate()
 	p.hide_slash_vfx()
 	p.combo_step = (p.combo_step + 1) % 3
-	p.combo_window_timer = 0.45
+	p.combo_window_timer = 0.48
 
 
 func physics_update(delta: float) -> void:
@@ -44,19 +46,19 @@ func physics_update(delta: float) -> void:
 	p.velocity = p.velocity.move_toward(Vector2.ZERO, 280.0 * delta)
 	p.move_and_slide()
 
-	if _elapsed >= HITBOX_START and _elapsed <= HITBOX_END and not _hitbox_on:
+	if _elapsed >= HITBOX_START and _elapsed <= _hitbox_end and not _hitbox_on:
 		_hitbox_on = true
 		var kb: float = p.style_data.stats.knockback_force if p.style_data != null else 140.0
 		p.hitbox.activate(p.get_attack_damage(p.combo_step), kb)
-	elif _elapsed > HITBOX_END and _hitbox_on:
+	elif _elapsed > _hitbox_end and _hitbox_on:
 		_hitbox_on = false
 		p.hitbox.deactivate()
 		p.hide_slash_vfx()
 
-	if _elapsed > 0.10 and Input.is_action_just_pressed(&"attack"):
+	if _elapsed > _duration * 0.45 and Input.is_action_just_pressed(&"attack"):
 		_queued_next = true
 
-	if _elapsed >= ATTACK_DURATION:
+	if _elapsed >= _duration:
 		if _queued_next:
 			exit()
 			enter(&"Attack")

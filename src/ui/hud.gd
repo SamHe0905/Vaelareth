@@ -3,14 +3,20 @@ extends CanvasLayer
 const PORTRAIT_KAELEN: Texture2D = preload("res://src/assets/portraits/portrait_kaelen.png")
 const PORTRAIT_ALDRIC: Texture2D = preload("res://src/assets/portraits/portrait_aldric.png")
 const PORTRAIT_KRAVOK: Texture2D = preload("res://src/assets/portraits/portrait_kravok.png")
+const PORTRAIT_CALDRIS: Texture2D = preload("res://src/assets/portraits/portrait_caldris.png")
 const SFX_CONFIRM: AudioStream = preload("res://src/assets/sfx/sfx_ui_confirm.wav")
+const SFX_BLIP: AudioStream = preload("res://src/assets/sfx/sfx_type_blip.wav")
+
+const TYPE_CPS: float = 48.0
 
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _energy_bar: ProgressBar
 var _bm3_label: Label
 var _score_label: Label
+var _combo_label: Label
 var _objective_label: Label
+var _compass_label: Label
 var _boss_box: PanelContainer
 var _boss_name_label: Label
 var _boss_bar: ProgressBar
@@ -18,8 +24,14 @@ var _banner_panel: PanelContainer
 var _banner_title: Label
 var _banner_sub: Label
 var _banner_tween: Tween
+var _low_hp_overlay: ColorRect
+var _low_hp_active: bool = false
+var _pulse_time: float = 0.0
 
-# Dialogue box controls
+var _obj_target: Vector2 = Vector2.ZERO
+var _obj_has_target: bool = false
+
+# Dialogue box with typewriter
 var _dlg_panel: PanelContainer
 var _dlg_portrait: TextureRect
 var _dlg_speaker: Label
@@ -27,6 +39,9 @@ var _dlg_text: Label
 var _dlg_queue: Array[Dictionary] = []
 var _dlg_index: int = 0
 var _dlg_active: bool = false
+var _dlg_full_text: String = ""
+var _dlg_chars_shown: float = 0.0
+var _dlg_blip_cd: float = 0.0
 
 
 func _ready() -> void:
@@ -35,14 +50,35 @@ func _ready() -> void:
 	EventBus.player_health_changed.connect(_on_player_health_changed)
 	EventBus.player_energy_changed.connect(_on_player_energy_changed)
 	EventBus.bm3_state_changed.connect(_on_bm3_state_changed)
+	EventBus.combo_updated.connect(_on_combo_updated)
 	EventBus.score_changed.connect(_on_score_changed)
 	EventBus.objective_updated.connect(_on_objective_updated)
+	EventBus.objective_target_changed.connect(_on_objective_target_changed)
 	EventBus.rune_word_learned.connect(_on_rune_word_learned)
 	EventBus.save_notification_requested.connect(_on_save_notification)
 	EventBus.boss_encounter_started.connect(_on_boss_started)
 	EventBus.boss_health_changed.connect(_on_boss_health_changed)
+	EventBus.boss_phase_changed.connect(_on_boss_phase_changed)
 	EventBus.boss_defeated.connect(_on_boss_defeated)
 	EventBus.dialogue_requested.connect(_on_dialogue_requested)
+
+
+func _process(delta: float) -> void:
+	_pulse_time += delta
+	if _low_hp_active and _low_hp_overlay != null:
+		_low_hp_overlay.color.a = 0.10 + 0.08 * sin(_pulse_time * 6.5)
+
+	_update_compass()
+
+	if _dlg_active and _dlg_chars_shown < float(_dlg_full_text.length()):
+		_dlg_chars_shown = minf(
+			float(_dlg_full_text.length()), _dlg_chars_shown + TYPE_CPS * delta
+		)
+		_dlg_text.visible_characters = int(_dlg_chars_shown)
+		_dlg_blip_cd -= delta
+		if _dlg_blip_cd <= 0.0:
+			_dlg_blip_cd = 0.065
+			EventBus.ui_sfx_requested.emit(SFX_BLIP)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -54,15 +90,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		or event.is_action_pressed(&"attack")
 	)
 	if advance:
-		_advance_dialogue()
+		if int(_dlg_chars_shown) < _dlg_full_text.length():
+			_dlg_chars_shown = float(_dlg_full_text.length())
+			_dlg_text.visible_characters = -1
+		else:
+			_advance_dialogue()
 		get_viewport().set_input_as_handled()
 
 
 func _build_ui() -> void:
+	# Low HP crimson screen border pulse
+	_low_hp_overlay = ColorRect.new()
+	_low_hp_overlay.color = Color(0.85, 0.12, 0.18, 0.0)
+	_low_hp_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_low_hp_overlay.focus_mode = Control.FOCUS_NONE
+	_low_hp_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_low_hp_overlay)
+
 	# Top-left status card
 	var status_panel: PanelContainer = PanelContainer.new()
 	status_panel.position = Vector2(6.0, 6.0)
-	status_panel.custom_minimum_size = Vector2(158.0, 44.0)
+	status_panel.custom_minimum_size = Vector2(162.0, 44.0)
 	status_panel.focus_mode = Control.FOCUS_NONE
 	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status_panel.add_theme_stylebox_override(&"panel", UiStyleHelper.make_panel_style())
@@ -107,18 +155,27 @@ func _build_ui() -> void:
 	bars_v.add_child(_hp_bar)
 
 	_energy_bar = _make_bar(Color(0.24, 0.80, 0.96, 1.0), 100.0)
-	_energy_bar.value = 35.0
+	_energy_bar.value = 40.0
 	bars_v.add_child(_energy_bar)
 
 	_bm3_label = Label.new()
-	_bm3_label.text = "Forca: carregando..."
+	_bm3_label.text = "Forca: 40%"
 	UiStyleHelper.style_label(_bm3_label, 7, UiStyleHelper.COL_MUTED)
 	bars_v.add_child(_bm3_label)
 
-	# Top-right objective card
+	# Combo Hit Counter under status card
+	_combo_label = Label.new()
+	_combo_label.position = Vector2(10.0, 56.0)
+	_combo_label.visible = false
+	UiStyleHelper.style_label(_combo_label, 11, UiStyleHelper.COL_GOLD)
+	_combo_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.14, 1.0))
+	_combo_label.add_theme_constant_override(&"outline_size", 3)
+	add_child(_combo_label)
+
+	# Top-right objective card + compass
 	var obj_panel: PanelContainer = PanelContainer.new()
-	obj_panel.position = Vector2(316.0, 6.0)
-	obj_panel.custom_minimum_size = Vector2(158.0, 32.0)
+	obj_panel.position = Vector2(310.0, 6.0)
+	obj_panel.custom_minimum_size = Vector2(164.0, 38.0)
 	obj_panel.focus_mode = Control.FOCUS_NONE
 	obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	obj_panel.add_theme_stylebox_override(&"panel", UiStyleHelper.make_panel_style())
@@ -128,10 +185,23 @@ func _build_ui() -> void:
 	obj_v.add_theme_constant_override(&"separation", 1)
 	obj_panel.add_child(obj_v)
 
+	var obj_hdr_row: HBoxContainer = HBoxContainer.new()
+	obj_v.add_child(obj_hdr_row)
+
 	var obj_hdr: Label = Label.new()
 	obj_hdr.text = "ATO I — GEADA RUBRA"
 	UiStyleHelper.style_label(obj_hdr, 7, UiStyleHelper.COL_GOLD)
-	obj_v.add_child(obj_hdr)
+	obj_hdr_row.add_child(obj_hdr)
+
+	var sp2: Control = Control.new()
+	sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_hdr_row.add_child(sp2)
+
+	_compass_label = Label.new()
+	_compass_label.text = ""
+	UiStyleHelper.style_label(_compass_label, 7, Color(0.48, 0.94, 1.0, 1.0))
+	obj_hdr_row.add_child(_compass_label)
 
 	_objective_label = Label.new()
 	_objective_label.text = "Fale com o Sabio Aldric."
@@ -139,9 +209,9 @@ func _build_ui() -> void:
 	UiStyleHelper.style_label(_objective_label, 7, UiStyleHelper.COL_TEXT)
 	obj_v.add_child(_objective_label)
 
-	# Boss HP Bar (top-center, hidden initially)
+	# Boss HP Bar (top-center)
 	_boss_box = PanelContainer.new()
-	_boss_box.position = Vector2(120.0, 54.0)
+	_boss_box.position = Vector2(120.0, 56.0)
 	_boss_box.custom_minimum_size = Vector2(240.0, 26.0)
 	_boss_box.focus_mode = Control.FOCUS_NONE
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,9 +234,9 @@ func _build_ui() -> void:
 	_boss_bar = _make_bar(Color(0.28, 0.72, 0.96, 1.0), 220.0)
 	boss_v.add_child(_boss_bar)
 
-	# Center notification banner (Word Wall / Save / Victory)
+	# Center notification banner
 	_banner_panel = PanelContainer.new()
-	_banner_panel.position = Vector2(95.0, 88.0)
+	_banner_panel.position = Vector2(95.0, 90.0)
 	_banner_panel.custom_minimum_size = Vector2(290.0, 38.0)
 	_banner_panel.focus_mode = Control.FOCUS_NONE
 	_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,7 +260,7 @@ func _build_ui() -> void:
 	UiStyleHelper.style_label(_banner_sub, 8, UiStyleHelper.COL_TEXT)
 	ban_v.add_child(_banner_sub)
 
-	# Bottom compact key hint
+	# Compact bottom key hint
 	var hint: Label = Label.new()
 	hint.text = (
 		"WASD Mover | J/Espaco Combo | K/Shift Dash | "
@@ -199,7 +269,9 @@ func _build_ui() -> void:
 	hint.position = Vector2(0.0, 257.0)
 	hint.size = Vector2(480.0, 12.0)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyleHelper.style_label(hint, 7, Color(0.75, 0.84, 0.94, 0.82))
+	UiStyleHelper.style_label(hint, 7, Color(0.80, 0.88, 0.96, 0.86))
+	hint.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
+	hint.add_theme_constant_override(&"outline_size", 2)
 	add_child(hint)
 
 	# Dialogue Box (bottom overlay)
@@ -246,6 +318,33 @@ func _build_ui() -> void:
 	dlg_v.add_child(dlg_prompt)
 
 
+func _update_compass() -> void:
+	if not _obj_has_target or _compass_label == null:
+		return
+	var players: Array[Node] = get_tree().get_nodes_in_group(&"player")
+	if players.is_empty() or not (players[0] is Node2D):
+		return
+	var p_pos: Vector2 = (players[0] as Node2D).global_position
+	var diff: Vector2 = _obj_target - p_pos
+	var dist_m: int = int(roundf(diff.length() / 16.0))
+	if dist_m <= 3:
+		_compass_label.text = "[PERTO]"
+		return
+	var arrow: String = _vec_to_compass(diff)
+	_compass_label.text = "%s %dm" % [arrow, dist_m]
+
+
+func _vec_to_compass(v: Vector2) -> String:
+	var ang: float = rad_to_deg(v.angle())
+	if ang >= -135.0 and ang < -45.0:
+		return "N ^"
+	if ang >= -45.0 and ang < 45.0:
+		return "L >"
+	if ang >= 45.0 and ang < 135.0:
+		return "S v"
+	return "O <"
+
+
 func _make_bar(fill_col: Color, max_val: float) -> ProgressBar:
 	var bar: ProgressBar = ProgressBar.new()
 	bar.max_value = max_val
@@ -285,6 +384,9 @@ func _on_player_health_changed(current: int, max_hp: int) -> void:
 	_hp_bar.max_value = float(max_hp)
 	_hp_bar.value = float(current)
 	_hp_label.text = "HP %d/%d" % [current, max_hp]
+	_low_hp_active = current > 0 and float(current) / float(maxi(1, max_hp)) <= 0.32
+	if not _low_hp_active and _low_hp_overlay != null:
+		_low_hp_overlay.color.a = 0.0
 
 
 func _on_player_energy_changed(current: float, max_energy: float) -> void:
@@ -304,12 +406,27 @@ func _on_bm3_state_changed(active: bool, time_left: float, _duration: float) -> 
 		_bm3_label.add_theme_color_override(&"font_color", UiStyleHelper.COL_GOLD)
 
 
+func _on_combo_updated(hits: int, _timer_ratio: float) -> void:
+	if hits >= 2:
+		_combo_label.text = "%d HIT COMBO!" % hits
+		_combo_label.visible = true
+	else:
+		_combo_label.visible = false
+
+
 func _on_score_changed(new_score: int) -> void:
 	_score_label.text = "Nucleos: %d" % new_score
 
 
 func _on_objective_updated(text: String) -> void:
 	_objective_label.text = text
+
+
+func _on_objective_target_changed(world_pos: Vector2, active: bool) -> void:
+	_obj_target = world_pos
+	_obj_has_target = active
+	if not active and _compass_label != null:
+		_compass_label.text = ""
 
 
 func _on_rune_word_learned(word_title: String, word_subtitle: String) -> void:
@@ -330,6 +447,14 @@ func _on_boss_started(boss_name: String, max_hp: int) -> void:
 func _on_boss_health_changed(current: int, max_hp: int) -> void:
 	_boss_bar.max_value = float(max_hp)
 	_boss_bar.value = float(current)
+
+
+func _on_boss_phase_changed(_phase: int, subtitle: String) -> void:
+	_boss_name_label.text = subtitle
+	_boss_box.add_theme_stylebox_override(
+		&"panel", UiStyleHelper.make_panel_style(Color(0.95, 0.34, 0.45, 1.0))
+	)
+	_show_banner("FASE 2 — FURIA GLACIAL!", "Desvie dos circulos glaciais no chao!", 2.8)
 
 
 func _on_boss_defeated(boss_name: String) -> void:
@@ -355,12 +480,17 @@ func _on_dialogue_requested(entries: Array[Dictionary]) -> void:
 func _render_dialogue_entry() -> void:
 	var item: Dictionary = _dlg_queue[_dlg_index]
 	_dlg_speaker.text = str(item.get("speaker", "???"))
-	_dlg_text.text = str(item.get("text", ""))
+	_dlg_full_text = str(item.get("text", ""))
+	_dlg_text.text = _dlg_full_text
+	_dlg_chars_shown = 0.0
+	_dlg_text.visible_characters = 0
 	var p_key: String = str(item.get("portrait", "kaelen"))
 	if p_key == "aldric":
 		_dlg_portrait.texture = PORTRAIT_ALDRIC
 	elif p_key == "kravok":
 		_dlg_portrait.texture = PORTRAIT_KRAVOK
+	elif p_key == "caldris":
+		_dlg_portrait.texture = PORTRAIT_CALDRIS
 	else:
 		_dlg_portrait.texture = PORTRAIT_KAELEN
 

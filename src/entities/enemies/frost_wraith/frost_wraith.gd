@@ -17,6 +17,8 @@ var anim_timer: float = 0.0
 
 var _flash_mat: ShaderMaterial
 var _flash_tween: Tween
+var _hp_bg: ColorRect
+var _hp_fill: ColorRect
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var health_component: HealthComponent = $HealthComponent
@@ -35,6 +37,7 @@ func _ready() -> void:
 	sprite.hframes = 4
 	sprite.frame = 0
 	_setup_flash_material()
+	_build_mini_hp_bar()
 
 	hitbox.collision_layer = 32
 	hitbox.collision_mask = 0
@@ -73,6 +76,29 @@ func spawn_loot() -> void:
 		get_parent().call_deferred(&"add_child", shard)
 
 
+func _build_mini_hp_bar() -> void:
+	_hp_bg = ColorRect.new()
+	_hp_bg.color = Color(0.06, 0.08, 0.14, 0.85)
+	_hp_bg.position = Vector2(-10.0, -27.0)
+	_hp_bg.size = Vector2(20.0, 3.0)
+	_hp_bg.visible = false
+	add_child(_hp_bg)
+
+	_hp_fill = ColorRect.new()
+	_hp_fill.color = Color(0.35, 0.88, 1.0, 1.0)
+	_hp_fill.position = Vector2(1.0, 1.0)
+	_hp_fill.size = Vector2(18.0, 1.0)
+	_hp_bg.add_child(_hp_fill)
+
+
+func _update_mini_hp() -> void:
+	if _hp_bg == null or _hp_fill == null:
+		return
+	_hp_bg.visible = health_component.current_hp < health_component.max_hp
+	var ratio: float = float(health_component.current_hp) / float(maxi(1, health_component.max_hp))
+	_hp_fill.size.x = maxf(0.0, roundf(18.0 * ratio))
+
+
 func _setup_flash_material() -> void:
 	_flash_mat = ShaderMaterial.new()
 	_flash_mat.resource_local_to_scene = true
@@ -96,13 +122,18 @@ func _set_flash(val: float) -> void:
 		_flash_mat.set_shader_parameter(&"flash_amount", val)
 
 
-func _on_damaged(_amount: int, knockback: Vector2) -> void:
+func _on_damaged(amount: int, knockback: Vector2) -> void:
 	pending_knockback = knockback
+	_update_mini_hp()
 	EventBus.sfx_requested.emit(SFX_HIT, 0.08)
+	var is_big: bool = amount >= 28
+	var col: Color = Color(1.0, 0.86, 0.32, 1.0) if is_big else Color(0.95, 0.98, 1.0, 1.0)
+	EventBus.damage_number_requested.emit(global_position, str(amount), col, is_big)
 	_trigger_flash()
 	if not health_component.is_dead:
 		state_machine.transition_to(&"Hurt")
 
 
 func _on_died() -> void:
+	EventBus.hit_burst_requested.emit(global_position + Vector2(0.0, -8.0), Color(0.55, 0.92, 1.0), 14)
 	state_machine.transition_to(&"Dead")

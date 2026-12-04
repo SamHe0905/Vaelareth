@@ -1,6 +1,7 @@
 extends Node2D
 
 const TILESET_TEX: Texture2D = preload("res://src/assets/tilesets/geada_rubra_tileset.png")
+const HALO_TEX: Texture2D = preload("res://src/assets/sprites/glow_halo.png")
 const BGM_EXPLORE: AudioStream = preload("res://src/assets/music/bgm_geada_rubra.ogg")
 const BGM_BOSS: AudioStream = preload("res://src/assets/music/bgm_dragon_battle.ogg")
 const AMB_BLIZZARD: AudioStream = preload("res://src/assets/music/amb_blizzard.ogg")
@@ -13,17 +14,25 @@ const ALDRIC_SCENE: PackedScene = preload("res://src/entities/npcs/aldric/aldric
 const CHECKPOINT_SCENE: PackedScene = preload("res://src/world/checkpoint_crystal.tscn")
 const WORD_WALL_SCENE: PackedScene = preload("res://src/world/word_wall.tscn")
 const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn")
+const CRATE_SCENE: PackedScene = preload("res://src/world/destructible_crate.tscn")
+const ELIXIR_SCENE: PackedScene = preload("res://src/world/healing_elixir_pickup.tscn")
+const LORE_SCENE: PackedScene = preload("res://src/world/lore_tablet.tscn")
 const HUD_SCENE: PackedScene = preload("res://src/ui/hud.tscn")
 const PAUSE_SCENE: PackedScene = preload("res://src/ui/pause_menu.tscn")
 
 const MAP_W: int = 44
 const MAP_H: int = 30
 const TILE_PX: int = 16
+const ALDRIC_POS: Vector2 = Vector2(304.0, 368.0)
+const WORD_WALL_POS: Vector2 = Vector2(352.0, 56.0)
 
 var _player: Player
 var _camera: PixelCamera
 var _ysort: Node2D
+var _halos: Array[Sprite2D] = []
+var _halo_time: float = 0.0
 var _boss_spawned: bool = false
+var _storm_tint: CanvasModulate
 
 @onready var ground_layer: TileMapLayer = $GroundLayer
 @onready var wall_layer: TileMapLayer = $WallLayer
@@ -43,7 +52,16 @@ func _ready() -> void:
 	_ysort.y_sort_enabled = true
 	add_child(_ysort)
 
+	var vfx: VfxSpawner = VfxSpawner.new()
+	vfx.name = "VfxSpawner"
+	add_child(vfx)
+
+	_storm_tint = CanvasModulate.new()
+	_storm_tint.color = Color(0.95, 0.97, 1.0, 1.0)
+	add_child(_storm_tint)
+
 	_spawn_entities()
+	_spawn_light_halos()
 	_spawn_snow_particles()
 
 	var hud: CanvasLayer = HUD_SCENE.instantiate() as CanvasLayer
@@ -62,10 +80,21 @@ func _ready() -> void:
 
 	if GameManager.dragon_repelled:
 		EventBus.objective_updated.emit("Ato I concluido! Fale com o Sabio Aldric.")
+		EventBus.objective_target_changed.emit(ALDRIC_POS, true)
 	elif GameManager.rune_word_learned:
 		EventBus.objective_updated.emit("Repila Kravok-Veyr na mina ao norte!")
+		EventBus.objective_target_changed.emit(WORD_WALL_POS, true)
 	else:
 		EventBus.objective_updated.emit("Fale com o Sabio Aldric ou explore a mina ao norte.")
+		EventBus.objective_target_changed.emit(WORD_WALL_POS, true)
+
+
+func _process(delta: float) -> void:
+	_halo_time += delta
+	for i: int in range(_halos.size()):
+		var h: Sprite2D = _halos[i]
+		var pulse: float = 0.88 + 0.14 * sin(_halo_time * 3.2 + float(i) * 1.1)
+		h.scale = Vector2(pulse, pulse)
 
 
 func _build_tileset() -> TileSet:
@@ -80,7 +109,6 @@ func _build_tileset() -> TileSet:
 	source.margins = Vector2i(1, 1)
 	source.separation = Vector2i(2, 2)
 	source.texture_region_size = Vector2i(TILE_PX, TILE_PX)
-
 	ts.add_source(source, 0)
 
 	var full_box: PackedVector2Array = PackedVector2Array([
@@ -114,30 +142,25 @@ func _populate_map() -> void:
 				g_tile = Vector2i(2, 0)
 			ground_layer.set_cell(Vector2i(x, y), 0, g_tile)
 
-			# Perimeter cliffs & mine walls
 			var is_border: bool = (x == 0 or y == 0 or x == MAP_W - 1 or y == MAP_H - 1)
 			if is_border:
 				var w_tile: Vector2i = Vector2i(1, 1) if y <= 10 else Vector2i(0, 1)
 				wall_layer.set_cell(Vector2i(x, y), 0, w_tile)
 
-	# Mine rails leading north into the excavated sanctuary
 	for ry: int in range(6, 21):
 		ground_layer.set_cell(Vector2i(21, ry), 0, Vector2i(6, 0))
 		ground_layer.set_cell(Vector2i(22, ry), 0, Vector2i(6, 0))
 
-	# Runic sanctuary floor in front of the Word Wall
 	for rx: int in range(18, 26):
 		for ry: int in range(4, 8):
 			ground_layer.set_cell(Vector2i(rx, ry), 0, Vector2i(7, 0))
 
-	# Wall dividers shaping the colony, frozen pass & mine arena
 	for x: int in range(1, MAP_W - 1):
 		if x < 18 or x > 25:
 			wall_layer.set_cell(Vector2i(x, 11), 0, Vector2i(1, 1))
 		if (x >= 10 and x <= 14) or (x >= 29 and x <= 33):
 			wall_layer.set_cell(Vector2i(x, 19), 0, Vector2i(2, 1))
 
-	# Solid pillars, crates, boulders & crystals
 	var pillars: Array[Vector2i] = [
 		Vector2i(16, 4), Vector2i(27, 4), Vector2i(16, 8), Vector2i(27, 8),
 	]
@@ -151,13 +174,6 @@ func _populate_map() -> void:
 	for c: Vector2i in crystals:
 		wall_layer.set_cell(c, 0, Vector2i(6, 1))
 
-	var crates: Array[Vector2i] = [
-		Vector2i(18, 18), Vector2i(19, 18), Vector2i(25, 18), Vector2i(17, 13), Vector2i(26, 13),
-	]
-	for cr: Vector2i in crates:
-		wall_layer.set_cell(cr, 0, Vector2i(5, 1))
-
-	# Decorative pines, banners, lanterns & ground runes
 	var pines: Array[Vector2i] = [
 		Vector2i(4, 22), Vector2i(6, 25), Vector2i(37, 22), Vector2i(39, 25),
 		Vector2i(5, 15), Vector2i(38, 15),
@@ -193,7 +209,7 @@ func _spawn_entities() -> void:
 	_camera.make_current()
 
 	var aldric: AldricNpc = ALDRIC_SCENE.instantiate() as AldricNpc
-	aldric.position = Vector2(304.0, 368.0)
+	aldric.position = ALDRIC_POS
 	_ysort.add_child(aldric)
 
 	var checkpoint: CheckpointCrystal = CHECKPOINT_SCENE.instantiate() as CheckpointCrystal
@@ -202,9 +218,31 @@ func _spawn_entities() -> void:
 	_ysort.add_child(checkpoint)
 
 	var wall: WordWall = WORD_WALL_SCENE.instantiate() as WordWall
-	wall.position = Vector2(352.0, 56.0)
+	wall.position = WORD_WALL_POS
 	wall.wall_awakened.connect(_on_word_wall_awakened)
 	_ysort.add_child(wall)
+
+	var tablet: LoreTablet = LORE_SCENE.instantiate() as LoreTablet
+	tablet.position = Vector2(292.0, 198.0)
+	_ysort.add_child(tablet)
+
+	var crate_spots: Array[Vector2] = [
+		Vector2(296.0, 296.0),
+		Vector2(408.0, 296.0),
+		Vector2(280.0, 214.0),
+		Vector2(424.0, 214.0),
+	]
+	for idx: int in range(crate_spots.size()):
+		var crate: DestructibleCrate = CRATE_SCENE.instantiate() as DestructibleCrate
+		crate.position = crate_spots[idx]
+		crate.drop_elixir = (idx == 1 or idx == 3)
+		_ysort.add_child(crate)
+
+	var elixir_spots: Array[Vector2] = [Vector2(176.0, 108.0), Vector2(528.0, 108.0)]
+	for ep: Vector2 in elixir_spots:
+		var el: HealingElixirPickup = ELIXIR_SCENE.instantiate() as HealingElixirPickup
+		el.position = ep
+		_ysort.add_child(el)
 
 	var wraith_spots: Array[Vector2] = [
 		Vector2(240.0, 250.0),
@@ -228,6 +266,25 @@ func _spawn_entities() -> void:
 		var sh: CoreShardPickup = SHARD_SCENE.instantiate() as CoreShardPickup
 		sh.position = sp
 		_ysort.add_child(sh)
+
+
+func _spawn_light_halos() -> void:
+	var lights: Array[Dictionary] = [
+		{"pos": Vector2(19.5 * 16.0, 20.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
+		{"pos": Vector2(24.5 * 16.0, 20.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
+		{"pos": Vector2(19.5 * 16.0, 11.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
+		{"pos": Vector2(24.5 * 16.0, 11.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
+		{"pos": Vector2(400.0, 358.0), "col": Color(0.32, 0.88, 1.0, 0.40)},
+		{"pos": Vector2(352.0, 44.0), "col": Color(0.45, 0.90, 1.0, 0.50)},
+	]
+	for item: Dictionary in lights:
+		var h: Sprite2D = Sprite2D.new()
+		h.texture = HALO_TEX
+		h.position = item["pos"] as Vector2
+		h.modulate = item["col"] as Color
+		h.z_index = 6
+		add_child(h)
+		_halos.append(h)
 
 
 func _spawn_snow_particles() -> void:
@@ -293,12 +350,18 @@ func _on_word_wall_awakened() -> void:
 		{
 			"speaker": "Kaelen",
 			"portrait": "kaelen",
-			"text": "As runas queimam no meu antebraco... meu Nucleo de Forca esta vibrando alem do limite!",
+			"text": (
+				"As runas queimam no meu antebraco... meu Nucleo de Forca "
+				+ "esta vibrando alem do limite!"
+			),
 		},
 		{
 			"speaker": "Kravok-Veyr",
 			"portrait": "kravok",
-			"text": "DOVAH-KHOR! Mortal ousado... o selo glacial se partiu e a Voz retorna a Vaelareth!",
+			"text": (
+				"DOVAH-KHOR! Mortal ousado... o selo glacial se partiu e a Voz "
+				+ "retorna a Vaelareth!"
+			),
 		},
 	]
 	EventBus.dialogue_finished.connect(_spawn_kravok_after_dialogue, CONNECT_ONE_SHOT)
@@ -307,6 +370,9 @@ func _on_word_wall_awakened() -> void:
 
 func _spawn_kravok_after_dialogue() -> void:
 	EventBus.music_requested.emit(BGM_BOSS, 0.5)
+	if _storm_tint != null:
+		var tw: Tween = create_tween()
+		tw.tween_property(_storm_tint, "color", Color(0.76, 0.84, 0.98, 1.0), 0.9)
 	var boss: KravokVeyr = KRAVOK_SCENE.instantiate() as KravokVeyr
 	boss.position = Vector2(352.0, 96.0)
 	_ysort.add_child(boss)
@@ -314,6 +380,10 @@ func _spawn_kravok_after_dialogue() -> void:
 
 func _on_boss_defeated(_boss_name: String) -> void:
 	EventBus.music_requested.emit(BGM_EXPLORE, 1.0)
+	if _storm_tint != null:
+		var tw: Tween = create_tween()
+		tw.tween_property(_storm_tint, "color", Color(0.95, 0.97, 1.0, 1.0), 1.2)
 	EventBus.objective_updated.emit(
 		"Kravok-Veyr repelido! Retorne ao Sabio Aldric na vila ao sul."
 	)
+	EventBus.objective_target_changed.emit(ALDRIC_POS, true)

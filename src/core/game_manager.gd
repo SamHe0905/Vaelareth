@@ -16,6 +16,7 @@ var dragon_repelled: bool = false
 var pending_save_data: Dictionary = {}
 
 var _is_transitioning: bool = false
+var _hitstop_remaining: float = 0.0
 var _transition_rect: ColorRect
 var _transition_mat: ShaderMaterial
 var _crt_layer: CanvasLayer
@@ -31,6 +32,19 @@ func _ready() -> void:
 	EventBus.crt_toggled.connect(apply_crt)
 	EventBus.score_changed.connect(_on_score_changed)
 	EventBus.rune_word_learned.connect(_on_rune_word_learned)
+	EventBus.hitstop_requested.connect(trigger_hitstop)
+
+
+func _process(delta: float) -> void:
+	if _hitstop_remaining > 0.0:
+		var real_dt: float = delta / maxf(0.01, Engine.time_scale)
+		_hitstop_remaining = maxf(0.0, _hitstop_remaining - real_dt)
+		if _hitstop_remaining <= 0.0:
+			Engine.time_scale = 1.0
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -44,6 +58,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif current_state == GameState.PAUSED:
 			set_state(GameState.PLAYING)
 			get_viewport().set_input_as_handled()
+
+
+func trigger_hitstop(duration_sec: float) -> void:
+	if DisplayServer.get_name() == "headless" or current_state != GameState.PLAYING:
+		return
+	var clamped: float = clampf(duration_sec, 0.015, 0.065)
+	_hitstop_remaining = maxf(_hitstop_remaining, clamped)
+	Engine.time_scale = 0.08
 
 
 func apply_fullscreen(enabled: bool) -> void:
@@ -103,6 +125,8 @@ func continue_saved_game() -> void:
 func set_state(new_state: GameState) -> void:
 	if current_state == new_state:
 		return
+	_hitstop_remaining = 0.0
+	Engine.time_scale = 1.0
 	current_state = new_state
 	get_tree().paused = (current_state == GameState.PAUSED)
 	EventBus.game_state_changed.emit(current_state)
@@ -112,6 +136,8 @@ func change_scene(scene_path: String, next_state: GameState = GameState.PLAYING)
 	if _is_transitioning:
 		return
 	_is_transitioning = true
+	_hitstop_remaining = 0.0
+	Engine.time_scale = 1.0
 	get_tree().paused = false
 	await _animate_transition(0.0, 1.0, 0.22)
 	var err: Error = get_tree().change_scene_to_file(scene_path)
