@@ -49,8 +49,9 @@ func _ready() -> void:
 		else str(CampaignRegistry.get_region(reg_id).get("name", reg_id))
 	)
 
-	_build_painted_world(_get_map_texture())
-	_build_world_collisions(_get_collision_rects())
+	if not _build_custom_world():
+		_build_painted_world(_get_map_texture())
+		_build_world_collisions(_get_collision_rects())
 
 	_ysort = Node2D.new()
 	_ysort.name = "YSortRoot"
@@ -104,6 +105,19 @@ func _process(delta: float) -> void:
 
 func _get_region_id() -> String:
 	return "geada_rubra"
+
+
+func _get_world_size() -> Vector2i:
+	return Vector2i(WORLD_W, WORLD_H)
+
+
+func get_world_bounds_size() -> Vector2:
+	var ws: Vector2i = _get_world_size()
+	return Vector2(float(ws.x), float(ws.y))
+
+
+func _build_custom_world() -> bool:
+	return false
 
 
 func _get_map_texture() -> Texture2D:
@@ -165,10 +179,11 @@ func _spawn_core_actors() -> void:
 	_player.position = _get_spawn_pos()
 	_ysort.add_child(_player)
 
+	var ws: Vector2i = _get_world_size()
 	_camera = PixelCamera.new()
 	_camera.name = "PixelCamera"
 	add_child(_camera)
-	_camera.set_world_bounds(WORLD_W, WORLD_H)
+	_camera.set_world_bounds(ws.x, ws.y)
 	_camera.set_target(_player)
 	_camera.make_current()
 

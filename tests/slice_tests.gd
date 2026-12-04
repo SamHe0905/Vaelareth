@@ -163,3 +163,53 @@ static func run_phase2(host: Node, expect_cb: Callable) -> void:
 	expect_cb.call(
 		fsm_anim_ok, "Fase 2: StateMachine do Player aciona animacoes reais por estado e direcao"
 	)
+
+
+static func run_phase3(host: Node, expect_cb: Callable) -> void:
+	var pro_pk: PackedScene = load("res://src/world/prologue/vigilia_norte_level.tscn") as PackedScene
+	var pro_inst: Node = pro_pk.instantiate() if pro_pk != null else null
+	var tilemap_ok: bool = false
+	if pro_inst != null:
+		host.add_child(pro_inst)
+		var g_layer: TileMapLayer = pro_inst.get_node_or_null("GroundLayer") as TileMapLayer
+		var w_layer: TileMapLayer = pro_inst.get_node_or_null("WallsLayer") as TileMapLayer
+		var d_layer: TileMapLayer = pro_inst.get_node_or_null("DecorLayer") as TileMapLayer
+		var ws: Vector2 = pro_inst.call(&"get_world_bounds_size") as Vector2
+		tilemap_ok = (
+			g_layer != null
+			and w_layer != null
+			and d_layer != null
+			and w_layer.tile_set != null
+			and w_layer.tile_set.get_physics_layers_count() >= 1
+			and ws.x >= 1152.0
+			and ws.y >= 768.0
+		)
+		host.remove_child(pro_inst)
+		pro_inst.free()
+	AudioManager.stop_all()
+	expect_cb.call(
+		tilemap_ok, "Fase 3: Prologo usa TileMapLayer 16x16 com colisao nativa em mapa 1152x768"
+	)
+
+	var gr_pk: PackedScene = load("res://src/world/geada_rubra_level.tscn") as PackedScene
+	var gr_inst: Node = gr_pk.instantiate() if gr_pk != null else null
+	var poly_ok: bool = false
+	if gr_inst != null:
+		host.add_child(gr_inst)
+		var col_body: Node = gr_inst.get_node_or_null("WorldCollisions")
+		var poly_cnt: int = 0
+		if col_body != null:
+			for ch: Node in col_body.get_children():
+				if ch is CollisionPolygon2D:
+					poly_cnt += 1
+		var players: Array[Node] = host.get_tree().get_nodes_in_group(&"player")
+		var scaled_ok: bool = (
+			not players.is_empty() and (players[0] as Node2D).scale.x < 0.95
+		)
+		poly_ok = poly_cnt >= 10 and scaled_ok
+		host.remove_child(gr_inst)
+		gr_inst.free()
+	AudioManager.stop_all()
+	expect_cb.call(
+		poly_ok, "Fase 3: Geada Rubra usa CollisionPolygon2D fieis e escala coerente com casas"
+	)

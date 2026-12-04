@@ -124,39 +124,81 @@ func _build_world_collisions() -> void:
 	body.collision_mask = 0
 	add_child(body)
 
-	# Exact bounding rectangles matching the painted houses, glacial cliffs & cavern walls (768x512)
-	var rects: Array[Rect2] = [
-		# Outer map borders & northern icy cavern cliff
-		Rect2(0.0, 0.0, 768.0, 86.0),
-		Rect2(0.0, 502.0, 768.0, 14.0),
-		Rect2(0.0, 0.0, 88.0, 210.0),
-		Rect2(680.0, 0.0, 88.0, 210.0),
-		Rect2(0.0, 0.0, 18.0, 512.0),
-		Rect2(750.0, 0.0, 18.0, 512.0),
-		# Frozen cliff pools dividing village from north arena (leaving curved center pass open!)
-		Rect2(0.0, 196.0, 344.0, 74.0),
-		Rect2(438.0, 196.0, 330.0, 84.0),
-		# Village Nordic houses & pine groves
-		Rect2(20.0, 266.0, 120.0, 98.0),
-		Rect2(190.0, 276.0, 88.0, 82.0),
-		Rect2(88.0, 412.0, 94.0, 84.0),
-		Rect2(486.0, 326.0, 128.0, 80.0),
-		Rect2(464.0, 444.0, 102.0, 68.0),
-		Rect2(704.0, 326.0, 64.0, 108.0),
+	# Contornos poligonais fieis a cada casa, penhasco congelado, lago, pinheiro e caverna (768x512)
+	var polygons: Array[PackedVector2Array] = [
+		# Paredao glacial norte (contornando a caverna e abrindo o portico da Mina no centro)
+		PackedVector2Array([
+			Vector2(0.0, 0.0), Vector2(768.0, 0.0), Vector2(768.0, 168.0),
+			Vector2(692.0, 146.0), Vector2(656.0, 108.0), Vector2(598.0, 92.0),
+			Vector2(452.0, 86.0), Vector2(422.0, 74.0), Vector2(346.0, 74.0),
+			Vector2(316.0, 86.0), Vector2(170.0, 92.0), Vector2(112.0, 108.0),
+			Vector2(76.0, 146.0), Vector2(0.0, 168.0),
+		]),
+		# Bordas laterais e sul
+		PackedVector2Array([
+			Vector2(0.0, 168.0), Vector2(18.0, 168.0), Vector2(18.0, 512.0), Vector2(0.0, 512.0),
+		]),
+		PackedVector2Array([
+			Vector2(750.0, 168.0), Vector2(768.0, 168.0),
+			Vector2(768.0, 512.0), Vector2(750.0, 512.0),
+		]),
+		PackedVector2Array([
+			Vector2(0.0, 502.0), Vector2(768.0, 502.0), Vector2(768.0, 516.0), Vector2(0.0, 516.0),
+		]),
+		# Penhasco e lago congelado oeste (deixando a estrada central curva totalmente livre)
+		PackedVector2Array([
+			Vector2(18.0, 184.0), Vector2(138.0, 192.0), Vector2(354.0, 196.0),
+			Vector2(362.0, 232.0), Vector2(340.0, 274.0), Vector2(262.0, 276.0),
+			Vector2(198.0, 256.0), Vector2(18.0, 256.0),
+		]),
+		# Penhasco e lago congelado leste (contornando os trilhos e a encosta)
+		PackedVector2Array([
+			Vector2(436.0, 196.0), Vector2(624.0, 192.0), Vector2(750.0, 184.0),
+			Vector2(750.0, 286.0), Vector2(614.0, 286.0), Vector2(546.0, 266.0),
+			Vector2(452.0, 262.0), Vector2(428.0, 224.0),
+		]),
+		# Casa Noroeste da vila + bosque de pinheiros
+		PackedVector2Array([
+			Vector2(18.0, 262.0), Vector2(118.0, 264.0), Vector2(138.0, 312.0),
+			Vector2(124.0, 358.0), Vector2(34.0, 360.0), Vector2(18.0, 336.0),
+		]),
+		# Casa Central-Oeste + cerca de madeira
+		PackedVector2Array([
+			Vector2(194.0, 274.0), Vector2(274.0, 276.0), Vector2(282.0, 322.0),
+			Vector2(266.0, 356.0), Vector2(198.0, 354.0), Vector2(188.0, 314.0),
+		]),
+		# Casa Sudoeste
+		PackedVector2Array([
+			Vector2(92.0, 412.0), Vector2(174.0, 416.0), Vector2(186.0, 464.0),
+			Vector2(168.0, 496.0), Vector2(96.0, 494.0), Vector2(84.0, 452.0),
+		]),
+		# Casa Leste (telhado duplo nevado)
+		PackedVector2Array([
+			Vector2(488.0, 318.0), Vector2(574.0, 316.0), Vector2(616.0, 354.0),
+			Vector2(610.0, 404.0), Vector2(492.0, 406.0), Vector2(482.0, 362.0),
+		]),
+		# Casa Sudeste
+		PackedVector2Array([
+			Vector2(468.0, 444.0), Vector2(558.0, 444.0), Vector2(568.0, 502.0),
+			Vector2(460.0, 502.0),
+		]),
+		# Cabana extrema leste + pinheiros
+		PackedVector2Array([
+			Vector2(704.0, 326.0), Vector2(750.0, 326.0), Vector2(750.0, 434.0),
+			Vector2(704.0, 424.0), Vector2(698.0, 368.0),
+		]),
 	]
-	for r: Rect2 in rects:
-		var shape_node: CollisionShape2D = CollisionShape2D.new()
-		var rect_shape: RectangleShape2D = RectangleShape2D.new()
-		rect_shape.size = r.size
-		shape_node.shape = rect_shape
-		shape_node.position = r.position + r.size * 0.5
-		body.add_child(shape_node)
+	for poly: PackedVector2Array in polygons:
+		var p_node: CollisionPolygon2D = CollisionPolygon2D.new()
+		p_node.polygon = poly
+		body.add_child(p_node)
 
 
 func _spawn_entities() -> void:
 	_player = PLAYER_SCENE.instantiate() as Player
 	_player.add_to_group(&"player")
 	_player.position = SPAWN_POS
+	_player.scale = Vector2(0.86, 0.86)
 	_ysort.add_child(_player)
 
 	_camera = PixelCamera.new()

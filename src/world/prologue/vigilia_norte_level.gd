@@ -35,20 +35,29 @@ func _get_ambience_stream() -> AudioStream:
 	return AMB_BLIZZARD
 
 
+func _get_world_size() -> Vector2i:
+	return Vector2i(1152, 768)
+
+
+func _build_custom_world() -> bool:
+	VigiliaTilemapBuilder.build_into(self)
+	return true
+
+
 func _get_spawn_pos() -> Vector2:
-	return Vector2(384.0, 444.0)
+	return Vector2(400.0, 650.0)
 
 
 func _get_checkpoint_pos() -> Vector2:
-	return Vector2(304.0, 444.0)
+	return Vector2(316.0, 650.0)
 
 
 func _get_warp_pos() -> Vector2:
-	return Vector2(464.0, 444.0)
+	return Vector2(484.0, 650.0)
 
 
 func _get_forge_pos() -> Vector2:
-	return Vector2(214.0, 412.0)
+	return Vector2(218.0, 616.0)
 
 
 func _get_ambient_tint() -> Color:
@@ -56,38 +65,33 @@ func _get_ambient_tint() -> Color:
 
 
 func _get_collision_rects() -> Array[Rect2]:
-	return [
-		Rect2(0.0, 0.0, 768.0, 52.0),
-		Rect2(0.0, 496.0, 768.0, 18.0),
-		Rect2(0.0, 0.0, 92.0, 512.0),
-		Rect2(676.0, 0.0, 92.0, 512.0),
-	]
+	return []
 
 
 func _spawn_region_content() -> void:
 	# Courtyard companions & faction emissaries introducing the world organically
 	_spawn_story_npc(
-		"lorian_pro", Vector2(334.0, 386.0), LORIAN_TEX, "[E] Lorian", _on_npc_interacted
+		"lorian_pro", Vector2(364.0, 588.0), LORIAN_TEX, "[E] Lorian", _on_npc_interacted
 	)
 	_spawn_story_npc(
-		"elara_pro", Vector2(436.0, 386.0), ELARA_TEX, "[E] Elara", _on_npc_interacted, true
+		"elara_pro", Vector2(438.0, 588.0), ELARA_TEX, "[E] Elara", _on_npc_interacted, true
 	)
 	_spawn_story_npc(
-		"kora_pro", Vector2(548.0, 356.0), KORA_TEX, "[E] Kora (Treino)", _on_npc_interacted, true
+		"kora_pro", Vector2(820.0, 588.0), KORA_TEX, "[E] Kora (Treino)", _on_npc_interacted, true
 	)
 	_spawn_story_npc(
 		"emissaries_pro",
-		Vector2(228.0, 332.0),
+		Vector2(246.0, 548.0),
 		ALDRIC_TEX,
 		"[E] Aldric & Emissarios",
 		_on_npc_interacted
 	)
 	_spawn_story_npc(
-		"solaria_env", Vector2(182.0, 344.0), LYRA_TEX, "[E] Emissaria Solaria", _on_npc_interacted
+		"solaria_env", Vector2(198.0, 560.0), LYRA_TEX, "[E] Emissaria Solaria", _on_npc_interacted
 	)
 	_spawn_story_npc(
 		"noctis_env",
-		Vector2(272.0, 344.0),
+		Vector2(292.0, 560.0),
 		VAREK_TEX,
 		"[E] Legado Noctis",
 		_on_npc_interacted,
@@ -97,30 +101,30 @@ func _spawn_region_content() -> void:
 	# Northern Crater Memorial (Q01 + Prologue climax)
 	_spawn_story_npc(
 		"crater_memorial",
-		Vector2(384.0, 118.0),
+		Vector2(560.0, 168.0),
 		SHRINE_TEX,
 		"[E] Memorial Reator Norte",
 		_on_npc_interacted
 	)
 	_spawn_story_npc(
 		"gate_geada",
-		Vector2(572.0, 444.0),
+		Vector2(1018.0, 588.0),
 		PORTAL_TEX,
 		"[E] Marchar a Geada Rubra",
 		_on_npc_interacted
 	)
 
-	# Sparring Automaton + Crater Breach Guardians (teaching combos, dash & active skills)
+	# Sparring Automaton + Bridge Sentry + Crater Breach Guardians
 	_spawn_archetype_enemy(
-		Vector2(590.0, 316.0), AUTOMATON_TEX, 38, 6, 46.0, FrostWraith.Archetype.CHASER
+		Vector2(908.0, 568.0), AUTOMATON_TEX, 42, 6, 46.0, FrostWraith.Archetype.CHASER
 	)
 	var g1: FrostWraith = _spawn_archetype_enemy(
-		Vector2(318.0, 184.0), WRAITH_TEX, 44, 10, 56.0, FrostWraith.Archetype.CHASER
+		Vector2(474.0, 224.0), WRAITH_TEX, 46, 10, 56.0, FrostWraith.Archetype.CHASER
 	)
 	var g2: FrostWraith = _spawn_archetype_enemy(
-		Vector2(450.0, 184.0),
+		Vector2(646.0, 224.0),
 		WRAITH_TEX,
-		44,
+		46,
 		10,
 		54.0,
 		FrostWraith.Archetype.RANGED_CASTER,
@@ -128,9 +132,9 @@ func _spawn_region_content() -> void:
 		Color(1.0, 0.72, 0.62, 1.0)
 	)
 	var g3: FrostWraith = _spawn_archetype_enemy(
-		Vector2(384.0, 148.0),
+		Vector2(560.0, 212.0),
 		WRAITH_TEX,
-		72,
+		76,
 		12,
 		58.0,
 		FrostWraith.Archetype.HEAVY_SLAMMER,
@@ -139,27 +143,27 @@ func _spawn_region_content() -> void:
 	)
 	_crater_guards = [g1, g2, g3]
 
-	_spawn_lore_tablet("codex_02", Vector2(142.0, 424.0))
-	_spawn_lore_tablet("codex_03", Vector2(616.0, 224.0))
+	_spawn_lore_tablet("codex_02", Vector2(168.0, 646.0))
+	_spawn_lore_tablet("codex_03", Vector2(730.0, 248.0))
 
 	_spawn_pickups_and_crates(
-		[Vector2(162.0, 260.0), Vector2(604.0, 260.0), Vector2(384.0, 248.0)],
-		[Vector2(262.0, 444.0), Vector2(514.0, 412.0)],
-		[Vector2(310.0, 242.0), Vector2(458.0, 242.0)]
+		[Vector2(560.0, 396.0), Vector2(364.0, 212.0), Vector2(756.0, 212.0)],
+		[Vector2(760.0, 624.0), Vector2(964.0, 624.0), Vector2(464.0, 488.0)],
+		[Vector2(452.0, 256.0), Vector2(668.0, 256.0)]
 	)
 
 	_spawn_halo_list([
-		{"pos": Vector2(384.0, 392.0), "col": Color(1.0, 0.66, 0.28, 0.44)},
-		{"pos": Vector2(384.0, 132.0), "col": Color(1.0, 0.42, 0.28, 0.48)},
-		{"pos": Vector2(572.0, 430.0), "col": Color(0.42, 0.94, 1.0, 0.36)},
+		{"pos": Vector2(400.0, 588.0), "col": Color(1.0, 0.66, 0.28, 0.44)},
+		{"pos": Vector2(560.0, 178.0), "col": Color(1.0, 0.42, 0.28, 0.52)},
+		{"pos": Vector2(1018.0, 574.0), "col": Color(0.42, 0.94, 1.0, 0.40)},
 	])
 
 
 func _spawn_ambient_particles() -> void:
 	var snow: CPUParticles2D = CPUParticles2D.new()
-	snow.position = Vector2(float(WORLD_W) * 0.5, 0.0)
+	snow.position = Vector2(576.0, 0.0)
 	snow.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	snow.emission_rect_extents = Vector2(float(WORLD_W) * 0.55, 20.0)
+	snow.emission_rect_extents = Vector2(620.0, 20.0)
 	snow.direction = Vector2(-0.3, 1.0)
 	snow.spread = 16.0
 	snow.gravity = Vector2.ZERO
@@ -195,12 +199,12 @@ func _refresh_objective() -> void:
 		EventBus.objective_updated.emit(
 			"Prologo concluido! Siga pelo Portao Leste para Geada Rubra (Ato I)."
 		)
-		EventBus.objective_target_changed.emit(Vector2(572.0, 444.0), true)
+		EventBus.objective_target_changed.emit(Vector2(1018.0, 588.0), true)
 	else:
 		EventBus.objective_updated.emit(
-			"Fale com aliados no patio e investigue o Memorial do Reator Norte."
+			"Atravesse a Ponte das Brumas ao norte e investigue o Memorial do Reator."
 		)
-		EventBus.objective_target_changed.emit(Vector2(384.0, 118.0), true)
+		EventBus.objective_target_changed.emit(Vector2(560.0, 168.0), true)
 
 
 func _alive_crater_guards() -> int:

@@ -5,6 +5,7 @@ const WORLD_SIZE: Vector2 = Vector2(768.0, 512.0)
 const MAP_SIZE: Vector2 = Vector2(74.0, 50.0)
 
 var _accum: float = 0.0
+var _world_size: Vector2 = WORLD_SIZE
 var _player_dot: Vector2 = Vector2(-1.0, -1.0)
 var _enemy_dots: Array[Vector2] = []
 var _npc_dots: Array[Vector2] = []
@@ -63,6 +64,10 @@ func _scan_world() -> void:
 		scene = get_tree().current_scene
 	if scene == null:
 		return
+	if scene.has_method(&"get_world_bounds_size"):
+		_world_size = scene.call(&"get_world_bounds_size") as Vector2
+	else:
+		_world_size = WORLD_SIZE
 	var ysort: Node = scene.get_node_or_null("YSortRoot")
 	var roots: Array[Node] = [scene]
 	if ysort != null:
@@ -100,6 +105,6 @@ func _scan_world() -> void:
 
 
 func _to_mini(world_pos: Vector2) -> Vector2:
-	var rx: float = clampf(world_pos.x / WORLD_SIZE.x, 0.04, 0.96)
-	var ry: float = clampf(world_pos.y / WORLD_SIZE.y, 0.06, 0.94)
+	var rx: float = clampf(world_pos.x / maxf(1.0, _world_size.x), 0.04, 0.96)
+	var ry: float = clampf(world_pos.y / maxf(1.0, _world_size.y), 0.06, 0.94)
 	return Vector2(rx * MAP_SIZE.x, ry * MAP_SIZE.y)
