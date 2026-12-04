@@ -14,6 +14,7 @@ var max_hp: int = 100
 var current_hp: int = 100
 var invuln_duration: float = 0.4
 var is_dead: bool = false
+var damage_modifier: Callable = Callable()
 
 var _invuln_timer: float = 0.0
 
@@ -56,10 +57,13 @@ func trigger_invulnerability(duration: float = -1.0) -> void:
 func take_damage(amount: int, knockback: Vector2 = Vector2.ZERO) -> bool:
 	if is_dead or amount <= 0 or _invuln_timer > 0.0:
 		return false
-	current_hp = maxi(0, current_hp - amount)
+	var final_amount: int = amount
+	if damage_modifier.is_valid():
+		final_amount = maxi(1, int(damage_modifier.call(amount)))
+	current_hp = maxi(0, current_hp - final_amount)
 	_invuln_timer = invuln_duration
 	health_changed.emit(current_hp, max_hp)
-	damaged.emit(amount, knockback)
+	damaged.emit(final_amount, knockback)
 	if current_hp <= 0 and not is_dead:
 		is_dead = true
 		died.emit()

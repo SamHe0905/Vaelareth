@@ -122,6 +122,7 @@ func _ready() -> void:
 	hurtbox.health_component = health_component
 	hurtbox.parry_interceptor = _intercept_parry_hit
 
+	health_component.damage_modifier = _modify_incoming_damage
 	health_component.health_changed.connect(_on_health_changed)
 	health_component.damaged.connect(_on_damaged)
 	health_component.healed.connect(_on_healed)
@@ -226,7 +227,7 @@ func get_attack_duration() -> float:
 	return base_dur
 
 
-func get_attack_damage(step: int) -> int:
+func get_attack_damage(step: int, include_enchant: bool = true) -> int:
 	var tier_info: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
 	var weapon_bonus: float = float(int(tier_info.get("dmg", 0)))
 	var base_dmg: float = float(style_data.stats.attack_damage if style_data != null else 18)
@@ -239,9 +240,8 @@ func get_attack_damage(step: int) -> int:
 	base_dmg *= maxf(0.4, pct)
 	if step == 2 and style_data != null:
 		base_dmg *= style_data.combo_multiplier
-	if _enchanted_blade_timer > 0.0:
+	if include_enchant and _enchanted_blade_timer > 0.0:
 		base_dmg *= 1.35
-		_enchanted_blade_timer = 0.0
 	if combo_hits >= 5 and GameManager.progression.has_skill("furia_encadeada"):
 		if randf() < 0.20:
 			base_dmg *= maxf(1.25, 1.60 + float(_cached_mods.get("crit_dmg_pct", 0.0)))
@@ -252,7 +252,7 @@ func get_attack_damage(step: int) -> int:
 
 
 func compute_skill_damage(skill_mult: float) -> int:
-	var raw: float = float(get_attack_damage(1)) * skill_mult
+	var raw: float = float(get_attack_damage(1, false)) * skill_mult
 	var bonus: float = 1.0 + float(_cached_mods.get("skill_dmg_pct", 0.0))
 	if health_component.current_hp >= int(roundf(float(health_component.max_hp) * 0.75)):
 		bonus += float(_cached_mods.get("high_hp_dmg_pct", 0.0)) * 0.5
@@ -278,6 +278,10 @@ func set_skill_cd(slot_idx: int, val: float, total: float) -> void:
 func grant_enchanted_blade() -> void:
 	_enchanted_blade_timer = 4.0
 	_trigger_flash(Color(0.55, 0.96, 1.0, 1.0), 0.14)
+
+
+func has_enchanted_blade() -> bool:
+	return _enchanted_blade_timer > 0.0
 
 
 func activate_aegis_shield(duration: float) -> void:
@@ -572,7 +576,7 @@ func _fire_astral_bolt(dir_norm: Vector2, step: int, tint: Color) -> void:
 		return
 	bolt.global_position = global_position + dir_norm * 14.0 + Vector2(0.0, -12.0)
 	bolt.direction = dir_norm
-	bolt.bolt_damage = int(roundf(float(get_attack_damage(step)) * 0.85))
+	bolt.bolt_damage = int(roundf(float(get_attack_damage(step, false)) * 0.85))
 	bolt.bolt_color = tint
 	get_parent().add_child(bolt)
 	EventBus.sfx_requested.emit(SFX_ASTRAL, 0.06)
@@ -693,6 +697,8 @@ func _set_flash_amount(val: float) -> void:
 
 
 func _on_hitbox_confirmed(target: Area2D) -> void:
+	if _enchanted_blade_timer > 0.0:
+		_enchanted_blade_timer = 0.0
 	combo_hits += 1
 	combo_hits_timer = COMBO_DECAY
 	EventBus.combo_updated.emit(combo_hits, 1.0)
@@ -737,23 +743,17 @@ func _on_healed(amount: int) -> void:
 	)
 
 
-func _on_damaged(amount: int, knockback: Vector2) -> void:
+func _modify_incoming_damage(raw_amount: int) -> int:
 	var net_mult: float = 1.0 + float(_cached_mods.get("dmg_taken_pct", 0.0))
 	if _aegis_timer > 0.0:
 		net_mult -= 0.45
 	if combo_hits >= 4:
 		net_mult += float(_cached_mods.get("combo_guard_pct", 0.0))
-	if net_mult < 1.0 and not health_component.is_dead:
-		var refund: int = int(roundf(float(amount) * clampf(1.0 - net_mult, 0.0, 0.65)))
-		if refund > 0:
-			health_component.set_current_hp(
-				mini(health_component.max_hp, health_component.current_hp + refund)
-			)
-	elif net_mult > 1.0 and not health_component.is_dead:
-		var extra: int = int(roundf(float(amount) * (net_mult - 1.0)))
-		if extra > 0:
-			health_component.set_current_hp(maxi(1, health_component.current_hp - extra))
+	net_mult = clampf(net_mult, 0.35, 2.50)
+	return maxi(1, int(roundf(float(raw_amount) * net_mult)))
 
+
+func _on_damaged(amount: int, knockback: Vector2) -> void:
 	var loss_en: float = float(_cached_mods.get("hurt_energy_loss", 0.0))
 	if loss_en > 0.0 and combo_hits > 0 and not bm3_active:
 		force_energy = maxf(0.0, force_energy - loss_en)
