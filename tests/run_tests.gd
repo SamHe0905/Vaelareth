@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 25
+const EXPECTED_CHECKS: int = 27
 
 var _passed: int = 0
 var _failed: int = 0
@@ -17,6 +17,7 @@ func _ready() -> void:
 	_test_campaign_systems()
 	_test_act2_scenes_boot_clean()
 	_test_act3_scenes_and_boss()
+	_test_act4_scenes_and_syllables()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -334,6 +335,35 @@ func _test_act3_scenes_and_boss() -> void:
 		remove_child(boss)
 		boss.free()
 	_expect(phase_ok, "CampaignBoss transita Fases 1 -> 2 -> 3 corretamente")
+
+
+func _test_act4_scenes_and_syllables() -> void:
+	var act4_paths: Array[String] = [
+		"res://src/world/act4/canion_nevoas_level.tscn",
+		"res://src/world/act4/limiar_cinzas_level.tscn",
+	]
+	var all_ok: bool = true
+	for path: String in act4_paths:
+		var pk: PackedScene = load(path) as PackedScene
+		var inst: Node = pk.instantiate() if pk != null else null
+		if inst == null:
+			all_ok = false
+			continue
+		add_child(inst)
+		remove_child(inst)
+		inst.free()
+	AudioManager.stop_all()
+	_expect(all_ok, "Regioes do Ato IV (Canion das Nevoas e Limiar das Cinzas) instanciam")
+
+	GameManager.reset_run("espadachim_arcano")
+	GameManager.set_flag("syllable_1", true)
+	GameManager.set_flag("syllable_2", true)
+	GameManager.set_flag("syllable_3", true)
+	_expect(
+		GameManager.get_syllable_count() == 3,
+		"Contagem das 3 Silabas da Palavra da Mortalidade (MOR-THAL-VAER)"
+	)
+	GameManager.reset_run("espadachim_arcano")
 
 
 func _inc_counter(arr: Array[int]) -> void:
