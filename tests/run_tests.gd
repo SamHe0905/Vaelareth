@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 23
+const EXPECTED_CHECKS: int = 25
 
 var _passed: int = 0
 var _failed: int = 0
@@ -16,6 +16,7 @@ func _ready() -> void:
 	_test_polish_systems()
 	_test_campaign_systems()
 	_test_act2_scenes_boot_clean()
+	_test_act3_scenes_and_boss()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -296,6 +297,43 @@ func _test_act2_scenes_boot_clean() -> void:
 		if tex == null:
 			portraits_ok = false
 	_expect(portraits_ok, "Todos 6 retratos do Ato II carregam corretamente")
+
+
+func _test_act3_scenes_and_boss() -> void:
+	var act3_paths: Array[String] = [
+		"res://src/world/act3/forja_ferro_level.tscn",
+		"res://src/world/act3/trono_brumas_level.tscn",
+	]
+	var all_ok: bool = true
+	for path: String in act3_paths:
+		var pk: PackedScene = load(path) as PackedScene
+		var inst: Node = pk.instantiate() if pk != null else null
+		if inst == null:
+			all_ok = false
+			continue
+		add_child(inst)
+		remove_child(inst)
+		inst.free()
+	AudioManager.stop_all()
+	_expect(all_ok, "Regioes do Ato III (Forja de Ferro e Trono das Brumas) instanciam")
+
+	var boss_pk: PackedScene = load("res://src/entities/enemies/campaign_boss.tscn") as PackedScene
+	var boss: CampaignBoss = boss_pk.instantiate() as CampaignBoss
+	var phase_ok: bool = false
+	if boss != null:
+		boss.max_hp_value = 300
+		boss.total_phases = 3
+		add_child(boss)
+		boss.health_component.take_damage(120, Vector2.ZERO)
+		var entered_p2: bool = (boss.phase == 2)
+		boss.health_component.trigger_invulnerability(0.0)
+		boss.health_component._process(1.0)
+		boss.health_component.take_damage(120, Vector2.ZERO)
+		var entered_p3: bool = (boss.phase == 3)
+		phase_ok = entered_p2 and entered_p3
+		remove_child(boss)
+		boss.free()
+	_expect(phase_ok, "CampaignBoss transita Fases 1 -> 2 -> 3 corretamente")
 
 
 func _inc_counter(arr: Array[int]) -> void:
