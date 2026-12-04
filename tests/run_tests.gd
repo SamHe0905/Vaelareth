@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 27
+const EXPECTED_CHECKS: int = 31
 
 var _passed: int = 0
 var _failed: int = 0
@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_act2_scenes_boot_clean()
 	_test_act3_scenes_and_boss()
 	_test_act4_scenes_and_syllables()
+	_test_act5_and_branching_epilogues()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -364,6 +365,59 @@ func _test_act4_scenes_and_syllables() -> void:
 		"Contagem das 3 Silabas da Palavra da Mortalidade (MOR-THAL-VAER)"
 	)
 	GameManager.reset_run("espadachim_arcano")
+
+
+func _test_act5_and_branching_epilogues() -> void:
+	var act5_paths: Array[String] = [
+		"res://src/world/act5/fenda_vestigio_level.tscn",
+		"res://src/world/act5/altar_eternidade_level.tscn",
+	]
+	var all_ok: bool = true
+	for path: String in act5_paths:
+		var pk: PackedScene = load(path) as PackedScene
+		var inst: Node = pk.instantiate() if pk != null else null
+		if inst == null:
+			all_ok = false
+			continue
+		add_child(inst)
+		remove_child(inst)
+		inst.free()
+	AudioManager.stop_all()
+	_expect(all_ok, "Regioes do Ato V (Fenda do Vestigio e Altar da Eternidade) instanciam")
+
+	var ep_pk: PackedScene = load("res://src/ui/epilogue_screen.tscn") as PackedScene
+	var ep_inst: Node = ep_pk.instantiate() if ep_pk != null else null
+	var ep_ok: bool = ep_inst != null
+	if ep_inst != null:
+		add_child(ep_inst)
+		remove_child(ep_inst)
+		ep_inst.free()
+	AudioManager.stop_all()
+	_expect(ep_ok, "EpilogueScreen instancia sem erro")
+
+	var branch_a: Array[Dictionary] = EpilogueScreen.build_epilogue_slides(
+		"solaria", "saved", "spared"
+	)
+	var branch_b: Array[Dictionary] = EpilogueScreen.build_epilogue_slides(
+		"noctis", "executed", "executed"
+	)
+	var diff_fac: bool = str(branch_a[1].get("text", "")) != str(branch_b[1].get("text", ""))
+	var diff_ves: bool = str(branch_a[2].get("text", "")) != str(branch_b[2].get("text", ""))
+	var diff_sol: bool = str(branch_a[3].get("text", "")) != str(branch_b[3].get("text", ""))
+	_expect(
+		branch_a.size() == 6 and diff_fac and diff_ves and diff_sol,
+		"Epilogos ramificam dinamicamente nos 3 eixos decisorios (Faccao/Vesper/Solvyrn)"
+	)
+
+	var all_reg_scenes_exist: bool = true
+	for reg: Dictionary in CampaignRegistry.REGIONS:
+		var sc: String = str(reg.get("scene", ""))
+		if not ResourceLoader.exists(sc):
+			all_reg_scenes_exist = false
+	_expect(
+		all_reg_scenes_exist and CampaignRegistry.REGIONS.size() == 11,
+		"Todas as 11 cenas de regiao da campanha completa existem no CampaignRegistry"
+	)
 
 
 func _inc_counter(arr: Array[int]) -> void:
