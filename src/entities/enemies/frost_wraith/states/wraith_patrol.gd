@@ -18,8 +18,7 @@ func physics_update(delta: float) -> void:
 		w.velocity = Vector2.ZERO
 		return
 
-	w.anim_timer += delta
-	w.sprite.frame = 0 if int(w.anim_timer * 3.0) % 2 == 0 else 1
+	w.update_hover(delta, false)
 
 	var player: Node2D = w.find_player()
 	if player != null and w.global_position.distance_to(player.global_position) <= w.aggro_radius:

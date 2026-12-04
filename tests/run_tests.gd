@@ -141,12 +141,12 @@ func _test_act1_scenes_boot_clean() -> void:
 
 
 func _test_polish_systems() -> void:
-	var title_tex: Texture2D = load("res://src/assets/sprites/title_bg.png") as Texture2D
-	var w_sheet: Texture2D = load("res://src/assets/sprites/kaelen_guerreiro_sheet.png") as Texture2D
-	var a_sheet: Texture2D = load("res://src/assets/sprites/kaelen_arcanista_sheet.png") as Texture2D
+	var map_tex: Texture2D = load("res://src/assets/sprites/geada_rubra_map.png") as Texture2D
+	var w_sheet: Texture2D = load("res://src/assets/sprites/kaelen_guerreiro.png") as Texture2D
+	var d_tex: Texture2D = load("res://src/assets/sprites/kravok_boss.png") as Texture2D
 	_expect(
-		title_tex != null and w_sheet != null and a_sheet != null,
-		"Assets polidos (title_bg + 3 estilos Kaelen) carregam"
+		map_tex != null and w_sheet != null and d_tex != null,
+		"Assets Chained Echoes (mapa 768x512 + Kaelen + Kravok boss) carregam"
 	)
 
 	var boss_packed: PackedScene = load(

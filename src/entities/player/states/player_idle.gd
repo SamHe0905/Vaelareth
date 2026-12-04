@@ -6,7 +6,7 @@ func enter(_prev_state: StringName) -> void:
 	if p != null:
 		p.velocity = Vector2.ZERO
 		p.anim_timer = 0.0
-		p.update_sprite_frame(0)
+		p.update_sprite_pose(&"idle", 0.0)
 
 
 func physics_update(delta: float) -> void:
@@ -14,8 +14,7 @@ func physics_update(delta: float) -> void:
 	if p == null:
 		return
 	p.anim_timer += delta
-	var frame_idx: int = 0 if int(p.anim_timer * 2.4) % 2 == 0 else 1
-	p.update_sprite_frame(frame_idx)
+	p.update_sprite_pose(&"idle", p.anim_timer)
 
 	if GameManager.current_state != GameManager.GameState.PLAYING:
 		return

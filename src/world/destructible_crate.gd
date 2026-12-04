@@ -1,7 +1,7 @@
 class_name DestructibleCrate
 extends StaticBody2D
 
-const SHEET: Texture2D = preload("res://src/assets/sprites/destructible_crate.png")
+const TEX: Texture2D = preload("res://src/assets/sprites/crate_sprite.png")
 const FLASH_SHADER: Shader = preload("res://src/shaders/flash.gdshader")
 const SFX_BREAK: AudioStream = preload("res://src/assets/sfx/sfx_crate_break.wav")
 const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn")
@@ -19,9 +19,9 @@ var _flash_mat: ShaderMaterial
 func _ready() -> void:
 	collision_layer = 1
 	collision_mask = 0
-	sprite.texture = SHEET
-	sprite.hframes = 2
-	sprite.frame = 0
+	sprite.texture = TEX
+	sprite.hframes = 1
+	sprite.position = Vector2(0.0, -8.0)
 
 	_flash_mat = ShaderMaterial.new()
 	_flash_mat.resource_local_to_scene = true
@@ -43,7 +43,8 @@ func _ready() -> void:
 
 
 func _on_damaged(_amount: int, _kb: Vector2) -> void:
-	sprite.frame = 1
+	sprite.rotation = 0.08
+	sprite.modulate = Color(0.86, 0.80, 0.78, 1.0)
 	EventBus.sfx_requested.emit(SFX_BREAK, 0.12)
 	EventBus.hit_burst_requested.emit(global_position, Color(0.66, 0.44, 0.28, 1.0), 6)
 	if _flash_mat != null:

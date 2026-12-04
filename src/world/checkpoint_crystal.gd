@@ -3,7 +3,7 @@ extends Area2D
 
 signal save_triggered
 
-const SHEET: Texture2D = preload("res://src/assets/sprites/checkpoint_crystal.png")
+const TEX: Texture2D = preload("res://src/assets/sprites/checkpoint_sprite.png")
 const SFX_SAVE: AudioStream = preload("res://src/assets/sfx/sfx_save.wav")
 
 var _player_near: bool = false
@@ -18,10 +18,13 @@ var _lit_timer: float = 0.0
 func _ready() -> void:
 	collision_layer = 128
 	collision_mask = 2
-	sprite.texture = SHEET
-	sprite.hframes = 2
+	sprite.texture = TEX
+	sprite.hframes = 1
+	sprite.position = Vector2(0.0, -16.0)
 	prompt_label.visible = false
 	UiStyleHelper.style_label(prompt_label, 7, Color(0.45, 0.94, 1.0, 1.0))
+	prompt_label.add_theme_color_override(&"font_outline_color", Color(0.05, 0.06, 0.12, 1.0))
+	prompt_label.add_theme_constant_override(&"outline_size", 2)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
@@ -30,9 +33,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _lit_timer > 0.0:
 		_lit_timer = maxf(0.0, _lit_timer - delta)
-		sprite.frame = 1
+		sprite.modulate = Color(1.25, 1.18, 0.85, 1.0)
 	else:
-		sprite.frame = 0 if int(_time * 2.0) % 2 == 0 else 1
+		var glow: float = 0.96 + 0.08 * sin(_time * 3.0)
+		sprite.modulate = Color(glow, glow, 1.0, 1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

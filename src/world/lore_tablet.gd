@@ -1,9 +1,10 @@
 class_name LoreTablet
 extends Area2D
 
-const TEX: Texture2D = preload("res://src/assets/sprites/lore_tablet.png")
+const TEX: Texture2D = preload("res://src/assets/sprites/bm3_rune.png")
 
 var _player_near: bool = false
+var _time: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var prompt_label: Label = $PromptLabel
@@ -13,10 +14,18 @@ func _ready() -> void:
 	collision_layer = 128
 	collision_mask = 2
 	sprite.texture = TEX
+	sprite.position = Vector2(0.0, -14.0)
 	prompt_label.visible = false
 	UiStyleHelper.style_label(prompt_label, 7, Color(0.55, 0.92, 1.0, 1.0))
+	prompt_label.add_theme_color_override(&"font_outline_color", Color(0.05, 0.06, 0.12, 1.0))
+	prompt_label.add_theme_constant_override(&"outline_size", 2)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	sprite.position.y = -14.0 + sin(_time * 3.2) * 2.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -20,8 +20,7 @@ func physics_update(delta: float) -> void:
 		transition_requested.emit(&"Patrol")
 		return
 
-	w.anim_timer += delta
-	w.sprite.frame = 3 if dist < 34.0 else (2 if int(w.anim_timer * 5.0) % 2 == 0 else 1)
+	w.update_hover(delta, true)
 	w.velocity = diff.normalized() * w.get_move_speed()
 	w.sprite.flip_h = w.velocity.x < 0.0
 	w.move_and_slide()

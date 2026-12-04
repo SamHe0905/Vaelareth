@@ -1,6 +1,6 @@
 extends Node2D
 
-const TILESET_TEX: Texture2D = preload("res://src/assets/tilesets/geada_rubra_tileset.png")
+const MAP_TEX: Texture2D = preload("res://src/assets/sprites/geada_rubra_map.png")
 const HALO_TEX: Texture2D = preload("res://src/assets/sprites/glow_halo.png")
 const BGM_EXPLORE: AudioStream = preload("res://src/assets/music/bgm_geada_rubra.ogg")
 const BGM_BOSS: AudioStream = preload("res://src/assets/music/bgm_dragon_battle.ogg")
@@ -20,11 +20,11 @@ const LORE_SCENE: PackedScene = preload("res://src/world/lore_tablet.tscn")
 const HUD_SCENE: PackedScene = preload("res://src/ui/hud.tscn")
 const PAUSE_SCENE: PackedScene = preload("res://src/ui/pause_menu.tscn")
 
-const MAP_W: int = 44
-const MAP_H: int = 30
-const TILE_PX: int = 16
-const ALDRIC_POS: Vector2 = Vector2(304.0, 368.0)
-const WORD_WALL_POS: Vector2 = Vector2(352.0, 56.0)
+const WORLD_W: int = 768
+const WORLD_H: int = 512
+const SPAWN_POS: Vector2 = Vector2(368.0, 428.0)
+const ALDRIC_POS: Vector2 = Vector2(292.0, 404.0)
+const WORD_WALL_POS: Vector2 = Vector2(384.0, 82.0)
 
 var _player: Player
 var _camera: PixelCamera
@@ -34,18 +34,11 @@ var _halo_time: float = 0.0
 var _boss_spawned: bool = false
 var _storm_tint: CanvasModulate
 
-@onready var ground_layer: TileMapLayer = $GroundLayer
-@onready var wall_layer: TileMapLayer = $WallLayer
-@onready var decor_layer: TileMapLayer = $DecorLayer
-
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	var ts: TileSet = _build_tileset()
-	ground_layer.tile_set = ts
-	wall_layer.tile_set = ts
-	decor_layer.tile_set = ts
-	_populate_map()
+	_build_painted_world()
+	_build_world_collisions()
 
 	_ysort = Node2D.new()
 	_ysort.name = "YSortRoot"
@@ -57,7 +50,7 @@ func _ready() -> void:
 	add_child(vfx)
 
 	_storm_tint = CanvasModulate.new()
-	_storm_tint.color = Color(0.95, 0.97, 1.0, 1.0)
+	_storm_tint.color = Color(0.97, 0.98, 1.0, 1.0)
 	add_child(_storm_tint)
 
 	_spawn_entities()
@@ -82,10 +75,10 @@ func _ready() -> void:
 		EventBus.objective_updated.emit("Ato I concluido! Fale com o Sabio Aldric.")
 		EventBus.objective_target_changed.emit(ALDRIC_POS, true)
 	elif GameManager.rune_word_learned:
-		EventBus.objective_updated.emit("Repila Kravok-Veyr na mina ao norte!")
+		EventBus.objective_updated.emit("Repila Kravok-Veyr na arena ao norte!")
 		EventBus.objective_target_changed.emit(WORD_WALL_POS, true)
 	else:
-		EventBus.objective_updated.emit("Fale com o Sabio Aldric ou explore a mina ao norte.")
+		EventBus.objective_updated.emit("Fale com Sabio Aldric ou explore a mina.")
 		EventBus.objective_target_changed.emit(WORD_WALL_POS, true)
 
 
@@ -93,118 +86,65 @@ func _process(delta: float) -> void:
 	_halo_time += delta
 	for i: int in range(_halos.size()):
 		var h: Sprite2D = _halos[i]
-		var pulse: float = 0.88 + 0.14 * sin(_halo_time * 3.2 + float(i) * 1.1)
+		var pulse: float = 0.88 + 0.14 * sin(_halo_time * 3.0 + float(i) * 1.1)
 		h.scale = Vector2(pulse, pulse)
 
 
-func _build_tileset() -> TileSet:
-	var ts: TileSet = TileSet.new()
-	ts.tile_size = Vector2i(TILE_PX, TILE_PX)
-	ts.add_physics_layer()
-	ts.set_physics_layer_collision_layer(0, 1)
-	ts.set_physics_layer_collision_mask(0, 0)
-
-	var source: TileSetAtlasSource = TileSetAtlasSource.new()
-	source.texture = TILESET_TEX
-	source.margins = Vector2i(1, 1)
-	source.separation = Vector2i(2, 2)
-	source.texture_region_size = Vector2i(TILE_PX, TILE_PX)
-	ts.add_source(source, 0)
-
-	var full_box: PackedVector2Array = PackedVector2Array([
-		Vector2(-8.0, -8.0),
-		Vector2(8.0, -8.0),
-		Vector2(8.0, 8.0),
-		Vector2(-8.0, 8.0),
-	])
-
-	for y: int in range(3):
-		for x: int in range(8):
-			var coords: Vector2i = Vector2i(x, y)
-			source.create_tile(coords)
-			if y == 1:
-				var td: TileData = source.get_tile_data(coords, 0)
-				td.add_collision_polygon(0)
-				td.set_collision_polygon_points(0, 0, full_box)
-
-	return ts
+func _build_painted_world() -> void:
+	var bg: Sprite2D = Sprite2D.new()
+	bg.name = "PaintedMap"
+	bg.texture = MAP_TEX
+	bg.centered = false
+	bg.z_index = -5
+	add_child(bg)
 
 
-func _populate_map() -> void:
-	for y: int in range(MAP_H):
-		for x: int in range(MAP_W):
-			var g_tile: Vector2i = Vector2i(0, 0) if (x + y) % 3 != 0 else Vector2i(1, 0)
-			if y <= 10:
-				g_tile = Vector2i(4, 0)
-			elif y >= 20 and x >= 15 and x <= 28:
-				g_tile = Vector2i(3, 0)
-			elif (x <= 11 or x >= 32) and y >= 13 and y <= 23:
-				g_tile = Vector2i(2, 0)
-			ground_layer.set_cell(Vector2i(x, y), 0, g_tile)
+func _build_world_collisions() -> void:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.name = "WorldCollisions"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	add_child(body)
 
-			var is_border: bool = (x == 0 or y == 0 or x == MAP_W - 1 or y == MAP_H - 1)
-			if is_border:
-				var w_tile: Vector2i = Vector2i(1, 1) if y <= 10 else Vector2i(0, 1)
-				wall_layer.set_cell(Vector2i(x, y), 0, w_tile)
-
-	for ry: int in range(6, 21):
-		ground_layer.set_cell(Vector2i(21, ry), 0, Vector2i(6, 0))
-		ground_layer.set_cell(Vector2i(22, ry), 0, Vector2i(6, 0))
-
-	for rx: int in range(18, 26):
-		for ry: int in range(4, 8):
-			ground_layer.set_cell(Vector2i(rx, ry), 0, Vector2i(7, 0))
-
-	for x: int in range(1, MAP_W - 1):
-		if x < 18 or x > 25:
-			wall_layer.set_cell(Vector2i(x, 11), 0, Vector2i(1, 1))
-		if (x >= 10 and x <= 14) or (x >= 29 and x <= 33):
-			wall_layer.set_cell(Vector2i(x, 19), 0, Vector2i(2, 1))
-
-	var pillars: Array[Vector2i] = [
-		Vector2i(16, 4), Vector2i(27, 4), Vector2i(16, 8), Vector2i(27, 8),
+	# Exact bounding rectangles matching the painted houses, glacial cliffs & cavern walls (768x512)
+	var rects: Array[Rect2] = [
+		# Outer map borders & northern icy cavern cliff
+		Rect2(0.0, 0.0, 768.0, 86.0),
+		Rect2(0.0, 502.0, 768.0, 14.0),
+		Rect2(0.0, 0.0, 88.0, 210.0),
+		Rect2(680.0, 0.0, 88.0, 210.0),
+		Rect2(0.0, 0.0, 18.0, 512.0),
+		Rect2(750.0, 0.0, 18.0, 512.0),
+		# Frozen cliff pools dividing village from north arena (leaving curved center pass open!)
+		Rect2(0.0, 196.0, 344.0, 74.0),
+		Rect2(438.0, 196.0, 330.0, 84.0),
+		# Village Nordic houses & pine groves
+		Rect2(20.0, 266.0, 120.0, 98.0),
+		Rect2(190.0, 276.0, 88.0, 82.0),
+		Rect2(88.0, 412.0, 94.0, 84.0),
+		Rect2(486.0, 326.0, 128.0, 80.0),
+		Rect2(464.0, 444.0, 102.0, 68.0),
+		Rect2(704.0, 326.0, 64.0, 108.0),
 	]
-	for p: Vector2i in pillars:
-		wall_layer.set_cell(p, 0, Vector2i(4, 1))
-
-	var crystals: Array[Vector2i] = [
-		Vector2i(8, 14), Vector2i(35, 14), Vector2i(9, 25), Vector2i(34, 24),
-		Vector2i(12, 6), Vector2i(31, 6),
-	]
-	for c: Vector2i in crystals:
-		wall_layer.set_cell(c, 0, Vector2i(6, 1))
-
-	var pines: Array[Vector2i] = [
-		Vector2i(4, 22), Vector2i(6, 25), Vector2i(37, 22), Vector2i(39, 25),
-		Vector2i(5, 15), Vector2i(38, 15),
-	]
-	for pt: Vector2i in pines:
-		decor_layer.set_cell(pt + Vector2i(0, -1), 0, Vector2i(0, 2))
-		decor_layer.set_cell(pt, 0, Vector2i(1, 2))
-
-	var lanterns: Array[Vector2i] = [
-		Vector2i(19, 20), Vector2i(24, 20), Vector2i(19, 11), Vector2i(24, 11),
-	]
-	for lt: Vector2i in lanterns:
-		decor_layer.set_cell(lt, 0, Vector2i(2, 2))
-
-	for bx: int in [15, 28]:
-		decor_layer.set_cell(Vector2i(bx, 20), 0, Vector2i(3, 2))
-
-	for rx: int in [19, 24]:
-		decor_layer.set_cell(Vector2i(rx, 5), 0, Vector2i(4, 2))
+	for r: Rect2 in rects:
+		var shape_node: CollisionShape2D = CollisionShape2D.new()
+		var rect_shape: RectangleShape2D = RectangleShape2D.new()
+		rect_shape.size = r.size
+		shape_node.shape = rect_shape
+		shape_node.position = r.position + r.size * 0.5
+		body.add_child(shape_node)
 
 
 func _spawn_entities() -> void:
 	_player = PLAYER_SCENE.instantiate() as Player
 	_player.add_to_group(&"player")
-	_player.position = Vector2(352.0, 392.0)
+	_player.position = SPAWN_POS
 	_ysort.add_child(_player)
 
 	_camera = PixelCamera.new()
 	_camera.name = "PixelCamera"
 	add_child(_camera)
-	_camera.set_world_bounds(MAP_W * TILE_PX, MAP_H * TILE_PX)
+	_camera.set_world_bounds(WORLD_W, WORLD_H)
 	_camera.set_target(_player)
 	_camera.make_current()
 
@@ -213,7 +153,7 @@ func _spawn_entities() -> void:
 	_ysort.add_child(aldric)
 
 	var checkpoint: CheckpointCrystal = CHECKPOINT_SCENE.instantiate() as CheckpointCrystal
-	checkpoint.position = Vector2(400.0, 368.0)
+	checkpoint.position = Vector2(442.0, 412.0)
 	checkpoint.save_triggered.connect(_save_current_progress)
 	_ysort.add_child(checkpoint)
 
@@ -223,14 +163,14 @@ func _spawn_entities() -> void:
 	_ysort.add_child(wall)
 
 	var tablet: LoreTablet = LORE_SCENE.instantiate() as LoreTablet
-	tablet.position = Vector2(292.0, 198.0)
+	tablet.position = Vector2(548.0, 424.0)
 	_ysort.add_child(tablet)
 
 	var crate_spots: Array[Vector2] = [
-		Vector2(296.0, 296.0),
-		Vector2(408.0, 296.0),
-		Vector2(280.0, 214.0),
-		Vector2(424.0, 214.0),
+		Vector2(228.0, 422.0),
+		Vector2(468.0, 424.0),
+		Vector2(180.0, 152.0),
+		Vector2(588.0, 152.0),
 	]
 	for idx: int in range(crate_spots.size()):
 		var crate: DestructibleCrate = CRATE_SCENE.instantiate() as DestructibleCrate
@@ -238,17 +178,17 @@ func _spawn_entities() -> void:
 		crate.drop_elixir = (idx == 1 or idx == 3)
 		_ysort.add_child(crate)
 
-	var elixir_spots: Array[Vector2] = [Vector2(176.0, 108.0), Vector2(528.0, 108.0)]
+	var elixir_spots: Array[Vector2] = [Vector2(146.0, 134.0), Vector2(624.0, 134.0)]
 	for ep: Vector2 in elixir_spots:
 		var el: HealingElixirPickup = ELIXIR_SCENE.instantiate() as HealingElixirPickup
 		el.position = ep
 		_ysort.add_child(el)
 
 	var wraith_spots: Array[Vector2] = [
-		Vector2(240.0, 250.0),
-		Vector2(464.0, 250.0),
-		Vector2(290.0, 148.0),
-		Vector2(414.0, 148.0),
+		Vector2(388.0, 292.0),
+		Vector2(246.0, 154.0),
+		Vector2(522.0, 154.0),
+		Vector2(620.0, 368.0),
 	]
 	for pos: Vector2 in wraith_spots:
 		var w: FrostWraith = WRAITH_SCENE.instantiate() as FrostWraith
@@ -256,11 +196,11 @@ func _spawn_entities() -> void:
 		_ysort.add_child(w)
 
 	var shard_spots: Array[Vector2] = [
-		Vector2(210.0, 356.0),
-		Vector2(492.0, 356.0),
-		Vector2(352.0, 232.0),
-		Vector2(236.0, 96.0),
-		Vector2(468.0, 96.0),
+		Vector2(178.0, 386.0),
+		Vector2(640.0, 434.0),
+		Vector2(388.0, 240.0),
+		Vector2(290.0, 118.0),
+		Vector2(478.0, 118.0),
 	]
 	for sp: Vector2 in shard_spots:
 		var sh: CoreShardPickup = SHARD_SCENE.instantiate() as CoreShardPickup
@@ -269,13 +209,15 @@ func _spawn_entities() -> void:
 
 
 func _spawn_light_halos() -> void:
+	# Soft warm glow over painted village amber lanterns + cyan glow over crystal & archway
 	var lights: Array[Dictionary] = [
-		{"pos": Vector2(19.5 * 16.0, 20.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
-		{"pos": Vector2(24.5 * 16.0, 20.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
-		{"pos": Vector2(19.5 * 16.0, 11.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
-		{"pos": Vector2(24.5 * 16.0, 11.3 * 16.0), "col": Color(1.0, 0.72, 0.28, 0.42)},
-		{"pos": Vector2(400.0, 358.0), "col": Color(0.32, 0.88, 1.0, 0.40)},
-		{"pos": Vector2(352.0, 44.0), "col": Color(0.45, 0.90, 1.0, 0.50)},
+		{"pos": Vector2(168.0, 318.0), "col": Color(1.0, 0.72, 0.28, 0.34)},
+		{"pos": Vector2(348.0, 354.0), "col": Color(1.0, 0.72, 0.28, 0.34)},
+		{"pos": Vector2(226.0, 434.0), "col": Color(1.0, 0.72, 0.28, 0.34)},
+		{"pos": Vector2(422.0, 452.0), "col": Color(1.0, 0.72, 0.28, 0.34)},
+		{"pos": Vector2(474.0, 386.0), "col": Color(1.0, 0.72, 0.28, 0.34)},
+		{"pos": Vector2(692.0, 376.0), "col": Color(1.0, 0.72, 0.28, 0.34)},
+		{"pos": Vector2(442.0, 396.0), "col": Color(0.32, 0.90, 1.0, 0.36)},
 	]
 	for item: Dictionary in lights:
 		var h: Sprite2D = Sprite2D.new()
@@ -290,20 +232,20 @@ func _spawn_light_halos() -> void:
 func _spawn_snow_particles() -> void:
 	var snow: CPUParticles2D = CPUParticles2D.new()
 	snow.name = "BlizzardParticles"
-	snow.position = Vector2(float(MAP_W * TILE_PX) * 0.5, 0.0)
+	snow.position = Vector2(float(WORLD_W) * 0.5, 0.0)
 	snow.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	snow.emission_rect_extents = Vector2(float(MAP_W * TILE_PX) * 0.55, 20.0)
+	snow.emission_rect_extents = Vector2(float(WORLD_W) * 0.55, 20.0)
 	snow.direction = Vector2(-0.35, 1.0)
 	snow.spread = 14.0
 	snow.gravity = Vector2.ZERO
-	snow.initial_velocity_min = 24.0
-	snow.initial_velocity_max = 42.0
-	snow.amount = 64
+	snow.initial_velocity_min = 22.0
+	snow.initial_velocity_max = 38.0
+	snow.amount = 56
 	snow.lifetime = 12.0
 	snow.preprocess = 6.0
 	snow.scale_amount_min = 1.0
 	snow.scale_amount_max = 2.0
-	snow.color = Color(0.88, 0.95, 1.0, 0.55)
+	snow.color = Color(0.90, 0.96, 1.0, 0.48)
 	snow.z_index = 15
 	add_child(snow)
 
@@ -313,7 +255,9 @@ func _apply_pending_save() -> void:
 		return
 	var data: Dictionary = GameManager.pending_save_data
 	if data.has("pos_x") and data.has("pos_y"):
-		_player.position = Vector2(float(data.get("pos_x", 352.0)), float(data.get("pos_y", 392.0)))
+		_player.position = Vector2(
+			float(data.get("pos_x", SPAWN_POS.x)), float(data.get("pos_y", SPAWN_POS.y))
+		)
 		_camera.set_target(_player)
 	if data.has("player_hp"):
 		_player.health_component.set_current_hp(int(data.get("player_hp", 100)))
@@ -344,7 +288,7 @@ func _on_word_wall_awakened() -> void:
 		return
 	_boss_spawned = true
 	EventBus.objective_updated.emit(
-		"Kravok-Veyr despertou! Ative [L/Q] 3o Despertar e repila o dragao!"
+		"Kravok-Veyr despertou! Ative [L/Q] 3o Despertar!"
 	)
 	var intro_lines: Array[Dictionary] = [
 		{
@@ -372,9 +316,9 @@ func _spawn_kravok_after_dialogue() -> void:
 	EventBus.music_requested.emit(BGM_BOSS, 0.5)
 	if _storm_tint != null:
 		var tw: Tween = create_tween()
-		tw.tween_property(_storm_tint, "color", Color(0.76, 0.84, 0.98, 1.0), 0.9)
+		tw.tween_property(_storm_tint, "color", Color(0.80, 0.87, 0.99, 1.0), 0.9)
 	var boss: KravokVeyr = KRAVOK_SCENE.instantiate() as KravokVeyr
-	boss.position = Vector2(352.0, 96.0)
+	boss.position = Vector2(384.0, 128.0)
 	_ysort.add_child(boss)
 
 
@@ -382,8 +326,8 @@ func _on_boss_defeated(_boss_name: String) -> void:
 	EventBus.music_requested.emit(BGM_EXPLORE, 1.0)
 	if _storm_tint != null:
 		var tw: Tween = create_tween()
-		tw.tween_property(_storm_tint, "color", Color(0.95, 0.97, 1.0, 1.0), 1.2)
+		tw.tween_property(_storm_tint, "color", Color(0.97, 0.98, 1.0, 1.0), 1.2)
 	EventBus.objective_updated.emit(
-		"Kravok-Veyr repelido! Retorne ao Sabio Aldric na vila ao sul."
+		"Kravok-Veyr repelido! Retorne ao Sabio Aldric."
 	)
 	EventBus.objective_target_changed.emit(ALDRIC_POS, true)

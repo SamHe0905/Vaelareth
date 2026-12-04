@@ -5,10 +5,10 @@ const BGM_MENU: AudioStream = preload("res://src/assets/music/bgm_menu.ogg")
 const SFX_MOVE: AudioStream = preload("res://src/assets/sfx/sfx_ui_move.wav")
 const SFX_CONFIRM: AudioStream = preload("res://src/assets/sfx/sfx_ui_confirm.wav")
 const PORTRAIT_KAELEN: Texture2D = preload("res://src/assets/portraits/portrait_kaelen.png")
-const STYLE_SHEETS: Array[Texture2D] = [
-	preload("res://src/assets/sprites/kaelen_sheet.png"),
-	preload("res://src/assets/sprites/kaelen_guerreiro_sheet.png"),
-	preload("res://src/assets/sprites/kaelen_arcanista_sheet.png"),
+const STYLE_SPRITES: Array[Texture2D] = [
+	preload("res://src/assets/sprites/kaelen_espadachim.png"),
+	preload("res://src/assets/sprites/kaelen_guerreiro.png"),
+	preload("res://src/assets/sprites/kaelen_arcanista.png"),
 ]
 const STYLES: Array[BattleStyleData] = [
 	preload("res://src/data/style_espadachim.tres"),
@@ -24,7 +24,6 @@ var _options_panel: OptionsPanel
 var _style_btn: Button
 var _style_desc: Label
 var _sprite_preview: TextureRect
-var _sprite_atlas: AtlasTexture
 var _new_game_btn: Button
 var _continue_btn: Button
 var _options_btn: Button
@@ -43,9 +42,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_anim_timer += delta
-	if _sprite_atlas != null:
-		var col_idx: int = 0 if int(_anim_timer * 2.4) % 2 == 0 else 1
-		_sprite_atlas.region = Rect2(float(col_idx * 32), 0.0, 32.0, 32.0)
+	if _sprite_preview != null:
+		_sprite_preview.pivot_offset = Vector2(28.0, 48.0)
+		var breath: float = sin(_anim_timer * 3.0) * 0.03
+		_sprite_preview.scale = Vector2(1.0, 1.0 + breath)
 
 
 func _build_ui() -> void:
@@ -58,7 +58,7 @@ func _build_ui() -> void:
 	add_child(bg_tex)
 
 	var scrim: ColorRect = ColorRect.new()
-	scrim.color = Color(0.03, 0.05, 0.10, 0.46)
+	scrim.color = Color(0.03, 0.05, 0.10, 0.36)
 	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scrim.focus_mode = Control.FOCUS_NONE
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,7 +84,7 @@ func _build_ui() -> void:
 	var subtitle: Label = Label.new()
 	subtitle.text = "VESTIGIO DO TERCEIRO DESPERTAR  —  ATO I: GEADA RUBRA"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyleHelper.style_label(subtitle, 9, Color(0.65, 0.94, 1.0, 1.0))
+	UiStyleHelper.style_label(subtitle, 9, Color(0.68, 0.94, 1.0, 1.0))
 	subtitle.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.14, 1.0))
 	subtitle.add_theme_constant_override(&"outline_size", 2)
 	root_vbox.add_child(subtitle)
@@ -94,12 +94,12 @@ func _build_ui() -> void:
 	mid_hbox.add_theme_constant_override(&"separation", 10)
 	root_vbox.add_child(mid_hbox)
 
-	# Left: Kaelen portrait + animated live style sprite preview
+	# Left: Kaelen portrait + live style sprite preview
 	var hero_panel: PanelContainer = PanelContainer.new()
 	hero_panel.focus_mode = Control.FOCUS_NONE
 	hero_panel.custom_minimum_size = Vector2(204.0, 0.0)
-	var hero_sb: StyleBoxFlat = UiStyleHelper.make_panel_style()
-	hero_sb.bg_color = Color(0.07, 0.10, 0.18, 0.86)
+	var hero_sb: StyleBoxFlat = UiStyleHelper.make_panel_style(Color(0.76, 0.64, 0.36, 0.9))
+	hero_sb.bg_color = Color(0.06, 0.08, 0.15, 0.80)
 	hero_panel.add_theme_stylebox_override(&"panel", hero_sb)
 	mid_hbox.add_child(hero_panel)
 
@@ -120,19 +120,15 @@ func _build_ui() -> void:
 
 	var portrait: TextureRect = TextureRect.new()
 	portrait.texture = PORTRAIT_KAELEN
-	portrait.custom_minimum_size = Vector2(56.0, 56.0)
+	portrait.custom_minimum_size = Vector2(58.0, 58.0)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_row.add_child(portrait)
 
-	_sprite_atlas = AtlasTexture.new()
-	_sprite_atlas.atlas = STYLE_SHEETS[0]
-	_sprite_atlas.region = Rect2(0.0, 0.0, 32.0, 32.0)
-
 	_sprite_preview = TextureRect.new()
-	_sprite_preview.texture = _sprite_atlas
-	_sprite_preview.custom_minimum_size = Vector2(56.0, 56.0)
+	_sprite_preview.texture = STYLE_SPRITES[0]
+	_sprite_preview.custom_minimum_size = Vector2(54.0, 60.0)
 	_sprite_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sprite_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_sprite_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,8 +144,8 @@ func _build_ui() -> void:
 	_menu_box = PanelContainer.new()
 	_menu_box.focus_mode = Control.FOCUS_NONE
 	_menu_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var menu_sb: StyleBoxFlat = UiStyleHelper.make_panel_style()
-	menu_sb.bg_color = Color(0.07, 0.10, 0.18, 0.86)
+	var menu_sb: StyleBoxFlat = UiStyleHelper.make_panel_style(Color(0.76, 0.64, 0.36, 0.9))
+	menu_sb.bg_color = Color(0.06, 0.08, 0.15, 0.80)
 	_menu_box.add_theme_stylebox_override(&"panel", menu_sb)
 	mid_hbox.add_child(_menu_box)
 
@@ -174,9 +170,12 @@ func _build_ui() -> void:
 	btn_vbox.add_child(_quit_btn)
 
 	var footer: Label = Label.new()
-	footer.text = "WASD/Setas: Navegar | J/Espaco/Enter: Confirmar | F11: Tela Cheia | Controle SDL3"
+	footer.text = (
+		"WASD/Setas: Mover | J: Combo | K: Dash | "
+		+ "L/Q: 3o Despertar | E: Interagir | F11: Tela Cheia"
+	)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiStyleHelper.style_label(footer, 8, Color(0.84, 0.90, 0.98, 0.95))
+	UiStyleHelper.style_label(footer, 7, Color(0.90, 0.94, 1.0, 0.95))
 	footer.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.12, 1.0))
 	footer.add_theme_constant_override(&"outline_size", 2)
 	root_vbox.add_child(footer)
@@ -217,8 +216,8 @@ func _refresh_buttons() -> void:
 func _update_style_display() -> void:
 	var st: BattleStyleData = STYLES[_style_idx]
 	_style_btn.text = "Estilo: < %s >" % st.display_name
-	if _sprite_atlas != null:
-		_sprite_atlas.atlas = STYLE_SHEETS[_style_idx]
+	if _sprite_preview != null:
+		_sprite_preview.texture = STYLE_SPRITES[_style_idx]
 	var hp_val: int = st.stats.max_hp if st.stats != null else 100
 	var dmg_val: int = st.stats.attack_damage if st.stats != null else 18
 	var perk: String = "Combo veloz"

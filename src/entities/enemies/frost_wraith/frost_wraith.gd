@@ -1,13 +1,13 @@
 class_name FrostWraith
 extends CharacterBody2D
 
-const SHEET: Texture2D = preload("res://src/assets/sprites/frost_wraith_sheet.png")
+const TEX: Texture2D = preload("res://src/assets/sprites/frost_wraith_sprite.png")
 const FLASH_SHADER: Shader = preload("res://src/shaders/flash.gdshader")
 const STATS_RES: EntityStats = preload("res://src/data/frost_wraith_stats.tres")
 const SFX_HIT: AudioStream = preload("res://src/assets/sfx/sfx_hit.wav")
 const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn")
 
-@export var aggro_radius: float = 118.0
+@export var aggro_radius: float = 126.0
 @export var patrol_radius: float = 42.0
 
 var home_position: Vector2 = Vector2.ZERO
@@ -33,9 +33,9 @@ func _ready() -> void:
 	home_position = global_position
 	health_component.apply_stats(STATS_RES, false)
 
-	sprite.texture = SHEET
-	sprite.hframes = 4
-	sprite.frame = 0
+	sprite.texture = TEX
+	sprite.hframes = 1
+	sprite.position = Vector2(0.0, -18.0)
 	_setup_flash_material()
 	_build_mini_hp_bar()
 
@@ -56,6 +56,13 @@ func _ready() -> void:
 
 func get_move_speed() -> float:
 	return STATS_RES.move_speed
+
+
+func update_hover(delta: float, chasing: bool) -> void:
+	anim_timer += delta
+	var freq: float = 5.5 if chasing else 3.2
+	sprite.position.y = -18.0 + sin(anim_timer * freq) * 2.5
+	sprite.rotation = (0.08 if not sprite.flip_h else -0.08) if chasing else 0.0
 
 
 func find_player() -> Node2D:
@@ -79,15 +86,15 @@ func spawn_loot() -> void:
 func _build_mini_hp_bar() -> void:
 	_hp_bg = ColorRect.new()
 	_hp_bg.color = Color(0.06, 0.08, 0.14, 0.85)
-	_hp_bg.position = Vector2(-10.0, -27.0)
-	_hp_bg.size = Vector2(20.0, 3.0)
+	_hp_bg.position = Vector2(-11.0, -40.0)
+	_hp_bg.size = Vector2(22.0, 3.0)
 	_hp_bg.visible = false
 	add_child(_hp_bg)
 
 	_hp_fill = ColorRect.new()
 	_hp_fill.color = Color(0.35, 0.88, 1.0, 1.0)
 	_hp_fill.position = Vector2(1.0, 1.0)
-	_hp_fill.size = Vector2(18.0, 1.0)
+	_hp_fill.size = Vector2(20.0, 1.0)
 	_hp_bg.add_child(_hp_fill)
 
 
@@ -96,7 +103,7 @@ func _update_mini_hp() -> void:
 		return
 	_hp_bg.visible = health_component.current_hp < health_component.max_hp
 	var ratio: float = float(health_component.current_hp) / float(maxi(1, health_component.max_hp))
-	_hp_fill.size.x = maxf(0.0, roundf(18.0 * ratio))
+	_hp_fill.size.x = maxf(0.0, roundf(20.0 * ratio))
 
 
 func _setup_flash_material() -> void:
@@ -135,5 +142,7 @@ func _on_damaged(amount: int, knockback: Vector2) -> void:
 
 
 func _on_died() -> void:
-	EventBus.hit_burst_requested.emit(global_position + Vector2(0.0, -8.0), Color(0.55, 0.92, 1.0), 14)
+	EventBus.hit_burst_requested.emit(
+		global_position + Vector2(0.0, -10.0), Color(0.55, 0.92, 1.0), 14
+	)
 	state_machine.transition_to(&"Dead")

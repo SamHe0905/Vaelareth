@@ -27,5 +27,4 @@ func physics_update(delta: float) -> void:
 	p.move_and_slide()
 
 	p.anim_timer += delta
-	var col: int = 2 if int(p.anim_timer * 7.5) % 2 == 0 else 3
-	p.update_sprite_frame(col)
+	p.update_sprite_pose(&"walk", p.anim_timer)

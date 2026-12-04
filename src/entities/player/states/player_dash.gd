@@ -20,7 +20,7 @@ func enter(_prev_state: StringName) -> void:
 	p.facing_dir = _dash_dir
 	p.dash_cooldown = DASH_COOLDOWN
 	p.health_component.trigger_invulnerability(DASH_DURATION + 0.07)
-	p.update_sprite_frame(5)
+	p.update_sprite_pose(&"dash", 0.0)
 	p.play_dash_sfx()
 	p.spawn_dash_ghost()
 

@@ -1,7 +1,7 @@
 class_name AldricNpc
 extends Area2D
 
-const SHEET: Texture2D = preload("res://src/assets/sprites/aldric_sheet.png")
+const TEX: Texture2D = preload("res://src/assets/sprites/aldric_sprite.png")
 
 var _player_near: bool = false
 var _anim_timer: float = 0.0
@@ -13,18 +13,21 @@ var _anim_timer: float = 0.0
 func _ready() -> void:
 	collision_layer = 128
 	collision_mask = 2
-	sprite.texture = SHEET
-	sprite.hframes = 2
-	sprite.frame = 0
+	sprite.texture = TEX
+	sprite.hframes = 1
+	sprite.position = Vector2(0.0, -18.0)
 	prompt_label.visible = false
 	UiStyleHelper.style_label(prompt_label, 7, UiStyleHelper.COL_GOLD)
+	prompt_label.add_theme_color_override(&"font_outline_color", Color(0.05, 0.06, 0.12, 1.0))
+	prompt_label.add_theme_constant_override(&"outline_size", 2)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 
 
 func _process(delta: float) -> void:
 	_anim_timer += delta
-	sprite.frame = 0 if int(_anim_timer * 2.0) % 2 == 0 else 1
+	var breath: float = sin(_anim_timer * 2.2) * 0.02
+	sprite.scale = Vector2(1.0, 1.0 + breath)
 
 
 func _unhandled_input(event: InputEvent) -> void:

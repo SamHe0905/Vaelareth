@@ -1,7 +1,7 @@
 class_name HealingElixirPickup
 extends Area2D
 
-const TEX: Texture2D = preload("res://src/assets/sprites/healing_elixir.png")
+const TEX: Texture2D = preload("res://src/assets/sprites/elixir_sprite.png")
 const SFX_HEAL: AudioStream = preload("res://src/assets/sfx/sfx_heal.wav")
 
 @export var heal_amount: int = 35
@@ -15,12 +15,13 @@ func _ready() -> void:
 	collision_layer = 128
 	collision_mask = 2
 	sprite.texture = TEX
+	sprite.position = Vector2(0.0, -8.0)
 	body_entered.connect(_on_body_entered)
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	sprite.position.y = sin(_time * 3.8) * 2.0
+	sprite.position.y = -8.0 + sin(_time * 3.8) * 2.0
 
 
 func _on_body_entered(body: Node2D) -> void:

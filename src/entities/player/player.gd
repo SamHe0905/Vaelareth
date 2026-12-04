@@ -1,9 +1,9 @@
 class_name Player
 extends CharacterBody2D
 
-const SHEET_ESPADACHIM: Texture2D = preload("res://src/assets/sprites/kaelen_sheet.png")
-const SHEET_GUERREIRO: Texture2D = preload("res://src/assets/sprites/kaelen_guerreiro_sheet.png")
-const SHEET_ARCANISTA: Texture2D = preload("res://src/assets/sprites/kaelen_arcanista_sheet.png")
+const SHEET_ESPADACHIM: Texture2D = preload("res://src/assets/sprites/kaelen_espadachim.png")
+const SHEET_GUERREIRO: Texture2D = preload("res://src/assets/sprites/kaelen_guerreiro.png")
+const SHEET_ARCANISTA: Texture2D = preload("res://src/assets/sprites/kaelen_arcanista.png")
 const SLASH_TEX: Texture2D = preload("res://src/assets/sprites/slash_arc.png")
 const RUNE_TEX: Texture2D = preload("res://src/assets/sprites/bm3_rune.png")
 const FLASH_SHADER: Shader = preload("res://src/shaders/flash.gdshader")
@@ -25,6 +25,7 @@ const STYLE_MAP: Dictionary[String, BattleStyleData] = {
 const MAX_ENERGY: float = 100.0
 const BM3_DURATION: float = 12.0
 const COMBO_DECAY: float = 2.6
+const BASE_SPRITE_Y: float = -18.0
 
 var style_data: BattleStyleData
 var facing_dir: Vector2 = Vector2.DOWN
@@ -60,9 +61,9 @@ func _ready() -> void:
 		health_component.apply_stats(style_data.stats, false)
 
 	sprite.texture = _resolve_style_sheet(GameManager.selected_style_id)
-	sprite.hframes = 6
-	sprite.vframes = 4
-	sprite.frame_coords = Vector2i(0, 0)
+	sprite.hframes = 1
+	sprite.vframes = 1
+	sprite.position = Vector2(0.0, BASE_SPRITE_Y)
 	_setup_flash_material()
 	_build_bm3_runes()
 
@@ -169,7 +170,9 @@ func try_activate_bm3() -> void:
 	AudioManager.duck_music_for_voice(-5.5, 0.7)
 	EventBus.sfx_requested.emit(SFX_BM3, 0.0)
 	EventBus.camera_shake_requested.emit(4.5, 0.28)
-	EventBus.hit_burst_requested.emit(global_position + Vector2(0.0, -8.0), Color(1.0, 0.86, 0.32), 18)
+	EventBus.hit_burst_requested.emit(
+		global_position + Vector2(0.0, -12.0), Color(1.0, 0.86, 0.32), 18
+	)
 	if _flash_mat != null:
 		var aura_col: Color = (
 			style_data.bm3_color if style_data != null else Color(1.0, 0.84, 0.28, 1.0)
@@ -182,15 +185,35 @@ func try_activate_bm3() -> void:
 	EventBus.bm3_state_changed.emit(true, bm3_timer, BM3_DURATION)
 
 
-func update_sprite_frame(col_idx: int) -> void:
-	var row: int = _dir_to_row(facing_dir)
-	sprite.frame_coords = Vector2i(col_idx, row)
+func update_sprite_pose(mode: StringName, phase: float) -> void:
+	if absf(facing_dir.x) > 0.15:
+		sprite.flip_h = facing_dir.x < 0.0
+	if mode == &"idle":
+		var breath: float = sin(phase * 3.0) * 0.025
+		sprite.scale = Vector2(1.0 - breath * 0.5, 1.0 + breath)
+		sprite.position.y = BASE_SPRITE_Y
+		sprite.rotation = 0.0
+	elif mode == &"walk":
+		var bounce: float = absf(sin(phase * 9.5)) * 2.5
+		sprite.position.y = BASE_SPRITE_Y - bounce
+		sprite.rotation = sin(phase * 9.5) * 0.06
+		sprite.scale = Vector2(1.0, 1.0)
+	elif mode == &"attack":
+		var lean: float = -0.14 if sprite.flip_h else 0.14
+		sprite.rotation = lean
+		sprite.scale = Vector2(1.06, 0.95)
+		sprite.position.y = BASE_SPRITE_Y - 1.0
+	elif mode == &"dash":
+		var lean: float = -0.18 if sprite.flip_h else 0.18
+		sprite.rotation = lean
+		sprite.scale = Vector2(1.10, 0.92)
+		sprite.position.y = BASE_SPRITE_Y - 2.0
 
 
 func perform_slash_vfx(step: int) -> void:
-	var offset_dist: float = style_data.attack_range * 0.72 if style_data != null else 16.0
+	var offset_dist: float = style_data.attack_range * 0.78 if style_data != null else 18.0
 	var dir_norm: Vector2 = facing_dir.normalized()
-	hitbox.position = dir_norm * offset_dist
+	hitbox.position = dir_norm * offset_dist + Vector2(0.0, -8.0)
 	var scale_mult: float = 1.0
 	if style_data != null and style_data.style_id == "guerreiro_midreth":
 		scale_mult = 1.32
@@ -198,7 +221,7 @@ func perform_slash_vfx(step: int) -> void:
 		scale_mult = 1.2
 	hitbox.scale = Vector2(scale_mult, scale_mult)
 
-	slash_sprite.position = dir_norm * offset_dist + Vector2(0.0, -4.0)
+	slash_sprite.position = dir_norm * offset_dist + Vector2(0.0, -10.0)
 	slash_sprite.rotation = dir_norm.angle()
 	slash_sprite.scale = Vector2(scale_mult, scale_mult)
 	slash_sprite.frame = clampi(step, 0, 2)
@@ -236,9 +259,8 @@ func spawn_dash_ghost() -> void:
 		return
 	var ghost: Sprite2D = Sprite2D.new()
 	ghost.texture = sprite.texture
-	ghost.hframes = sprite.hframes
-	ghost.vframes = sprite.vframes
-	ghost.frame_coords = sprite.frame_coords
+	ghost.flip_h = sprite.flip_h
+	ghost.rotation = sprite.rotation
 	ghost.global_position = sprite.global_position
 	var tint: Color = (
 		style_data.bm3_color if bm3_active else style_data.accent_color
@@ -257,7 +279,7 @@ func _fire_astral_bolt(dir_norm: Vector2, step: int, tint: Color) -> void:
 	var bolt: AstralBolt = ASTRAL_BOLT_SCENE.instantiate() as AstralBolt
 	if bolt == null:
 		return
-	bolt.global_position = global_position + dir_norm * 14.0 + Vector2(0.0, -6.0)
+	bolt.global_position = global_position + dir_norm * 14.0 + Vector2(0.0, -10.0)
 	bolt.direction = dir_norm
 	bolt.bolt_damage = int(roundf(float(get_attack_damage(step)) * 0.85))
 	bolt.bolt_color = tint
@@ -279,7 +301,7 @@ func _update_bm3_runes(delta: float) -> void:
 	_orbit_angle += delta * 4.4
 	for i: int in range(_orbital_runes.size()):
 		var ang: float = _orbit_angle + float(i) * (TAU / 3.0)
-		_orbital_runes[i].position = Vector2(cos(ang) * 16.0, -8.0 + sin(ang) * 9.0)
+		_orbital_runes[i].position = Vector2(cos(ang) * 18.0, -14.0 + sin(ang) * 9.0)
 
 
 func _deactivate_bm3() -> void:
@@ -305,12 +327,6 @@ func _resolve_style_sheet(style_id: String) -> Texture2D:
 	if style_id == "arcanista_forca":
 		return SHEET_ARCANISTA
 	return SHEET_ESPADACHIM
-
-
-func _dir_to_row(d: Vector2) -> int:
-	if absf(d.x) > absf(d.y):
-		return 3 if d.x > 0.0 else 2
-	return 0 if d.y >= 0.0 else 1
 
 
 func _setup_flash_material() -> void:

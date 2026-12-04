@@ -24,7 +24,7 @@ func enter(_prev_state: StringName) -> void:
 		p.facing_dir = move_dir.normalized()
 
 	p.velocity = p.facing_dir * 46.0
-	p.update_sprite_frame(4)
+	p.update_sprite_pose(&"attack", 0.0)
 	p.perform_slash_vfx(p.combo_step)
 
 

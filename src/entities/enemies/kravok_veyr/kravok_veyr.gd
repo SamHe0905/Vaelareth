@@ -1,10 +1,7 @@
 class_name KravokVeyr
 extends Node2D
 
-const TEX_BODY: Texture2D = preload("res://src/assets/sprites/kravok_body.png")
-const TEX_HEAD: Texture2D = preload("res://src/assets/sprites/kravok_head.png")
-const TEX_WING: Texture2D = preload("res://src/assets/sprites/kravok_wing.png")
-const TEX_TAIL: Texture2D = preload("res://src/assets/sprites/kravok_tail.png")
+const TEX_DRAGON: Texture2D = preload("res://src/assets/sprites/kravok_boss.png")
 const TEX_SHADOW: Texture2D = preload("res://src/assets/sprites/kravok_shadow.png")
 const FLASH_SHADER: Shader = preload("res://src/shaders/flash.gdshader")
 const STATS_RES: EntityStats = preload("res://src/data/kravok_veyr_stats.tres")
@@ -28,11 +25,7 @@ var _repelled: bool = false
 
 @onready var shadow_sprite: Sprite2D = $Shadow
 @onready var rig: Node2D = $Rig
-@onready var tail_sprite: Sprite2D = $Rig/Tail
-@onready var wing_l: Sprite2D = $Rig/WingLeft
-@onready var wing_r: Sprite2D = $Rig/WingRight
 @onready var body_sprite: Sprite2D = $Rig/Body
-@onready var head_sprite: Sprite2D = $Rig/Head
 @onready var health_component: HealthComponent = $HealthComponent
 @onready var hitbox: HitboxComponent = $Rig/HitboxComponent
 @onready var hurtbox: HurtboxComponent = $Rig/HurtboxComponent
@@ -43,12 +36,15 @@ func _ready() -> void:
 	health_component.apply_stats(STATS_RES, false)
 
 	shadow_sprite.texture = TEX_SHADOW
-	body_sprite.texture = TEX_BODY
-	head_sprite.texture = TEX_HEAD
-	wing_l.texture = TEX_WING
-	wing_r.texture = TEX_WING
-	wing_r.flip_h = true
-	tail_sprite.texture = TEX_TAIL
+	shadow_sprite.scale = Vector2(1.45, 1.15)
+	shadow_sprite.position = Vector2(0.0, 26.0)
+
+	body_sprite.texture = TEX_DRAGON
+	body_sprite.position = Vector2(0.0, -10.0)
+	for extra_name: String in ["Tail", "WingLeft", "WingRight", "Head"]:
+		var extra: Node = rig.get_node_or_null(extra_name)
+		if extra is Sprite2D:
+			(extra as Sprite2D).visible = false
 
 	_setup_flash_material()
 
@@ -74,13 +70,12 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	var wing_freq: float = 7.4 if phase >= 2 else 5.2
-	var flap: float = sin(_time * wing_freq)
-	wing_l.rotation = -0.22 + flap * 0.36
-	wing_r.rotation = 0.22 - flap * 0.36
-	tail_sprite.rotation = sin(_time * 3.8) * 0.28
-	head_sprite.position.y = 14.0 + sin(_time * 2.8) * 2.0
-	rig.position.y = -20.0 + sin(_time * 3.2) * 5.0
+	var wing_freq: float = 6.2 if phase >= 2 else 3.8
+	var pulse: float = sin(_time * wing_freq)
+	body_sprite.scale = Vector2(1.0 + pulse * 0.045, 1.0 - pulse * 0.03)
+	rig.position.y = -14.0 + sin(_time * 2.8) * 5.0
+	var sh_sc: float = 1.45 - sin(_time * 2.8) * 0.08
+	shadow_sprite.scale = Vector2(sh_sc, 1.15)
 
 	if _repelled or GameManager.current_state != GameManager.GameState.PLAYING:
 		return
@@ -102,7 +97,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var move_spd: float = STATS_RES.move_speed * (1.32 if phase >= 2 else 1.0)
-	var hover_off: Vector2 = Vector2(sin(_time * 0.95) * 62.0, cos(_time * 1.15) * 20.0)
+	var hover_off: Vector2 = Vector2(sin(_time * 0.9) * 76.0, cos(_time * 1.1) * 16.0)
 	var target_hover: Vector2 = anchor_pos + hover_off
 	global_position = global_position.move_toward(target_hover, move_spd * delta)
 
@@ -111,7 +106,7 @@ func _physics_process(delta: float) -> void:
 		_attack_timer = 2.35 if phase >= 2 else 3.0
 		var player: Node2D = _find_player()
 		if player != null:
-			_swoop_target = player.global_position + Vector2(0.0, -18.0)
+			_swoop_target = player.global_position + Vector2(0.0, -24.0)
 			_swoop_timer = 0.80
 
 
@@ -145,7 +140,7 @@ func _fire_frost_fan() -> void:
 	var player: Node2D = _find_player()
 	if player == null or get_parent() == null:
 		return
-	var origin: Vector2 = global_position + Vector2(0.0, -6.0)
+	var origin: Vector2 = global_position + Vector2(0.0, -2.0)
 	var base_dir: Vector2 = (player.global_position - origin).normalized()
 	var angles: Array[float] = (
 		[-36.0, -18.0, 0.0, 18.0, 36.0] if phase >= 2 else [-24.0, 0.0, 24.0]
@@ -171,10 +166,6 @@ func _setup_flash_material() -> void:
 	_flash_mat.resource_local_to_scene = true
 	_flash_mat.shader = FLASH_SHADER
 	body_sprite.material = _flash_mat
-	head_sprite.material = _flash_mat
-	wing_l.material = _flash_mat
-	wing_r.material = _flash_mat
-	tail_sprite.material = _flash_mat
 
 
 func _set_flash(val: float) -> void:
@@ -193,7 +184,7 @@ func _on_damaged(amount: int, _kb: Vector2) -> void:
 	var is_big: bool = amount >= 28
 	var col: Color = Color(1.0, 0.86, 0.32, 1.0) if is_big else Color(0.75, 0.96, 1.0, 1.0)
 	EventBus.damage_number_requested.emit(
-		global_position + Vector2(0.0, -14.0), str(amount), col, is_big
+		global_position + Vector2(0.0, -24.0), str(amount), col, is_big
 	)
 	if _flash_mat != null:
 		_flash_mat.set_shader_parameter(&"flash_amount", 1.0)
