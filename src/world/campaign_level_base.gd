@@ -13,9 +13,17 @@ const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn
 const CRATE_SCENE: PackedScene = preload("res://src/world/destructible_crate.tscn")
 const ELIXIR_SCENE: PackedScene = preload("res://src/world/healing_elixir_pickup.tscn")
 const STORY_NPC_SCENE: PackedScene = preload("res://src/entities/npcs/story_npc.tscn")
+const LORE_SCENE: PackedScene = preload("res://src/world/lore_tablet.tscn")
+const DOOR_SCENE: PackedScene = preload("res://src/world/puzzles/zone_doorway.tscn")
+const GATE_SCENE: PackedScene = preload("res://src/world/puzzles/rune_barrier_gate.tscn")
+const PILLAR_SCENE: PackedScene = preload("res://src/world/puzzles/rune_order_pillar.tscn")
+const RELAY_SCENE: PackedScene = preload("res://src/world/puzzles/timed_relay_crystal.tscn")
+const PLATE_SCENE: PackedScene = preload("res://src/world/puzzles/floor_pressure_plate.tscn")
+const BLOCK_SCENE: PackedScene = preload("res://src/world/puzzles/push_rune_block.tscn")
 const HUD_SCENE: PackedScene = preload("res://src/ui/hud.tscn")
 const PAUSE_SCENE: PackedScene = preload("res://src/ui/pause_menu.tscn")
 const WORLD_MAP_SCENE: PackedScene = preload("res://src/ui/world_map_overlay.tscn")
+const JOURNAL_SCENE: PackedScene = preload("res://src/ui/journal_overlay.tscn")
 
 const WORLD_W: int = 768
 const WORLD_H: int = 512
@@ -66,6 +74,9 @@ func _ready() -> void:
 
 	var world_map: CanvasLayer = WORLD_MAP_SCENE.instantiate() as CanvasLayer
 	add_child(world_map)
+
+	var journal: CanvasLayer = JOURNAL_SCENE.instantiate() as CanvasLayer
+	add_child(journal)
 
 	_apply_pending_save()
 	EventBus.region_changed.emit(reg_id, str(reg_info.get("name", reg_id)))
@@ -209,6 +220,100 @@ func _spawn_enemy(
 	e.configure_variant(tex, hp, dmg, spd, tint)
 	_ysort.add_child(e)
 	return e
+
+
+func _spawn_archetype_enemy(
+	pos: Vector2,
+	tex: Texture2D,
+	hp: int,
+	dmg: int,
+	spd: float,
+	arch: FrostWraith.Archetype,
+	hunt_id: String = "",
+	tint: Color = Color.WHITE
+) -> FrostWraith:
+	var e: FrostWraith = WRAITH_SCENE.instantiate() as FrostWraith
+	e.position = pos
+	e.configure_variant(tex, hp, dmg, spd, tint)
+	var xp_v: int = maxi(35, int(roundf(float(hp) * 0.8)))
+	var sc_v: int = 45 if arch == FrostWraith.Archetype.ELITE_CAPTAIN else 28
+	e.configure_archetype(arch, xp_v, sc_v, hunt_id)
+	_ysort.add_child(e)
+	return e
+
+
+func _spawn_lore_tablet(codex_id: String, pos: Vector2) -> LoreTablet:
+	var tab: LoreTablet = LORE_SCENE.instantiate() as LoreTablet
+	tab.codex_id = codex_id
+	tab.position = pos
+	_ysort.add_child(tab)
+	return tab
+
+
+func _spawn_zone_doorway(
+	target_region: String,
+	pos: Vector2,
+	prompt: String,
+	accent: Color = Color(0.45, 0.94, 1.0, 1.0),
+	req_flag: String = ""
+) -> ZoneDoorway:
+	var door: ZoneDoorway = DOOR_SCENE.instantiate() as ZoneDoorway
+	door.target_region_id = target_region
+	door.prompt_text = prompt
+	door.accent_color = accent
+	door.required_flag = req_flag
+	door.position = pos
+	_ysort.add_child(door)
+	return door
+
+
+func _spawn_barrier_gate(
+	pos: Vector2, width_px: float, accent: Color, total_steps: int
+) -> RuneBarrierGate:
+	var gate: RuneBarrierGate = GATE_SCENE.instantiate() as RuneBarrierGate
+	gate.position = pos
+	_ysort.add_child(gate)
+	gate.setup_gate(width_px, accent, total_steps)
+	return gate
+
+
+func _spawn_order_pillar(
+	pos: Vector2, step_idx: int, glyph: String, col: Color
+) -> RuneOrderPillar:
+	var p: RuneOrderPillar = PILLAR_SCENE.instantiate() as RuneOrderPillar
+	p.step_index = step_idx
+	p.glyph_label = glyph
+	p.pillar_color = col
+	p.position = pos
+	_ysort.add_child(p)
+	return p
+
+
+func _spawn_timed_relay(
+	pos: Vector2, rid: int, duration: float, col: Color
+) -> TimedRelayCrystal:
+	var r: TimedRelayCrystal = RELAY_SCENE.instantiate() as TimedRelayCrystal
+	r.relay_id = rid
+	r.charge_duration = duration
+	r.active_color = col
+	r.position = pos
+	_ysort.add_child(r)
+	return r
+
+
+func _spawn_pressure_plate(pos: Vector2, pid: int) -> FloorPressurePlate:
+	var pl: FloorPressurePlate = PLATE_SCENE.instantiate() as FloorPressurePlate
+	pl.plate_id = pid
+	pl.position = pos
+	add_child(pl)
+	return pl
+
+
+func _spawn_push_block(pos: Vector2) -> PushRuneBlock:
+	var blk: PushRuneBlock = BLOCK_SCENE.instantiate() as PushRuneBlock
+	blk.position = pos
+	_ysort.add_child(blk)
+	return blk
 
 
 func _spawn_pickups_and_crates(

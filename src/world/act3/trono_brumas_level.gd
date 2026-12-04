@@ -4,11 +4,14 @@ const MAP_TEX: Texture2D = preload("res://src/assets/sprites/trono_brumas_map.pn
 const BGM_TRONO: AudioStream = preload("res://src/assets/music/bgm_trono_brumas.ogg")
 const AMB_WIND: AudioStream = preload("res://src/assets/music/amb_blizzard.ogg")
 const SOLVYRN_TEX: Texture2D = preload("res://src/assets/sprites/solvyrn_boss.png")
+const ELARA_TEX: Texture2D = preload("res://src/assets/sprites/elara_sprite.png")
+const WARDEN_TEX: Texture2D = preload("res://src/assets/sprites/ash_warden_sprite.png")
 const SFX_ROAR: AudioStream = preload("res://src/assets/sfx/sfx_dragon_roar.wav")
 const SFX_BM3: AudioStream = preload("res://src/assets/sfx/sfx_bm3_activate.wav")
 
 var _solvyrn_sprite: Sprite2D = null
 var _solvyrn_time: float = 0.0
+var _theron_spawned: bool = false
 
 
 func _get_region_id() -> String:
@@ -77,6 +80,19 @@ func _spawn_region_content() -> void:
 	)
 	talk_node.sprite.visible = false
 
+	_spawn_story_npc(
+		"elara_trono",
+		Vector2(342.0, 368.0),
+		ELARA_TEX,
+		"[E] Elara (Crise de Fe)",
+		_on_npc_interacted
+	)
+	_spawn_lore_tablet("codex_16", Vector2(228.0, 212.0))
+	_spawn_lore_tablet("codex_17", Vector2(540.0, 212.0))
+	_spawn_lore_tablet("codex_18", Vector2(426.0, 368.0))
+	EventBus.codex_unlocked.connect(_on_trono_codex_unlocked)
+	EventBus.elite_defeated.connect(_on_trono_elite_defeated)
+
 	_spawn_pickups_and_crates(
 		[Vector2(246.0, 198.0), Vector2(522.0, 198.0), Vector2(384.0, 320.0)],
 		[],
@@ -125,8 +141,51 @@ func _on_region_ready() -> void:
 
 
 func _on_npc_interacted(npc_id: String) -> void:
+	if npc_id == "elara_trono":
+		var was_q10: bool = GameManager.get_flag("q10_done")
+		if not was_q10:
+			GameManager.progression.start_quest("q10")
+			EventBus.dialogue_finished.connect(_finish_elara_q10, CONNECT_ONE_SHOT)
+		EventBus.dialogue_requested.emit(DialogueActsLate.act3_elara_crisis(was_q10))
+		return
 	if npc_id != "solvyrn":
 		return
+
+
+func _finish_elara_q10() -> void:
+	GameManager.progression.complete_quest("q10", GameManager.story_flags)
+
+
+func _on_trono_codex_unlocked(_eid: String, _title: String) -> void:
+	var prog: PlayerProgression = GameManager.progression
+	var has_all_three: bool = (
+		prog.unlocked_codex.has("codex_16")
+		and prog.unlocked_codex.has("codex_17")
+		and prog.unlocked_codex.has("codex_18")
+	)
+	if has_all_three and not _theron_spawned and not prog.defeated_elites.has("hunt_07"):
+		_theron_spawned = true
+		prog.start_quest("q11")
+		EventBus.dialogue_finished.connect(_spawn_theron_echo, CONNECT_ONE_SHOT)
+		EventBus.dialogue_requested.emit(DialogueActsLate.act3_theron_echo())
+
+
+func _spawn_theron_echo() -> void:
+	_spawn_archetype_enemy(
+		Vector2(384.0, 266.0),
+		WARDEN_TEX,
+		210,
+		20,
+		72.0,
+		FrostWraith.Archetype.ELITE_CAPTAIN,
+		"hunt_07",
+		Color(0.98, 0.84, 0.42, 1.0)
+	)
+
+
+func _on_trono_elite_defeated(hunt_id: String) -> void:
+	if hunt_id == "hunt_07":
+		GameManager.progression.complete_quest("q11", GameManager.story_flags)
 	if GameManager.get_flag("solvyrn_met"):
 		var repeat_lines: Array[Dictionary] = [
 			{

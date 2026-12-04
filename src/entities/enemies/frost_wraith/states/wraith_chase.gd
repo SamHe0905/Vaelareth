@@ -21,7 +21,10 @@ func physics_update(delta: float) -> void:
 		return
 
 	w.set_anim_pose(&"chase", delta, dist < 44.0)
+	w.tick_archetype_ability(delta, player, dist)
 	var desired: Vector2 = diff.normalized() * w.get_move_speed()
+	if w.archetype == FrostWraith.Archetype.RANGED_CASTER and dist < 82.0:
+		desired = -diff.normalized() * (w.get_move_speed() * 0.55)
 	w.velocity = w.velocity.move_toward(desired, 420.0 * delta)
 	if absf(w.velocity.x) > 4.0:
 		w.sprite.flip_h = w.velocity.x < 0.0

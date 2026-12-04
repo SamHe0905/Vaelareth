@@ -18,8 +18,15 @@ func enter(_prev_state: StringName) -> void:
 	var inp: Vector2 = p.get_move_input()
 	_dash_dir = inp.normalized() if inp.length_squared() > 0.01 else p.facing_dir.normalized()
 	p.facing_dir = _dash_dir
-	p.dash_cooldown = DASH_COOLDOWN
-	p.health_component.trigger_invulnerability(DASH_DURATION + 0.08)
+	p.dash_cooldown = p.get_dash_cooldown_duration()
+	p.health_component.trigger_invulnerability(DASH_DURATION + 0.08 + p.get_dash_iframe_bonus())
+	if GameManager.progression.has_skill("passo_fantasma") and p.get_parent() != null:
+		for node: Node in p.get_parent().get_children():
+			if node is FrostWraith:
+				var d: float = (node as Node2D).global_position.distance_to(p.global_position)
+				if d <= 68.0:
+					p.add_energy(10.0)
+					break
 	p.apply_squash(1.22, 0.80)
 	p.update_sprite_pose(&"dash", 0.0)
 	p.emit_footstep_dust(1.25)

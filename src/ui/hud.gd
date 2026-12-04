@@ -25,6 +25,8 @@ var _combo_label: Label
 var _objective_label: Label
 var _region_label: Label
 var _gear_label: Label
+var _level_label: Label
+var _skill_labels: Array[Label] = []
 var _compass_label: Label
 var _boss_box: PanelContainer
 var _boss_name_label: Label
@@ -81,7 +83,11 @@ func _ready() -> void:
 	EventBus.weapon_upgraded.connect(_on_weapon_upgraded)
 	EventBus.faction_changed.connect(_on_faction_changed)
 	EventBus.banner_requested.connect(_show_banner)
+	EventBus.player_xp_changed.connect(_on_player_xp_changed)
+	EventBus.skills_equipped_changed.connect(_on_skills_equipped_changed)
+	EventBus.skill_cooldown_updated.connect(_on_skill_cooldown_updated)
 	_refresh_gear_badge()
+	_refresh_level_and_skills()
 	var reg: Dictionary = CampaignRegistry.get_region(GameManager.current_region_id)
 	_on_region_changed(GameManager.current_region_id, str(reg.get("name", "Geada Rubra")))
 
@@ -263,8 +269,37 @@ func _build_ui() -> void:
 	UiStyleHelper.style_label(_gear_label, 6, Color(0.75, 0.94, 1.0, 1.0), true)
 	gear_pill.add_child(_gear_label)
 
+	var lv_pill: PanelContainer = PanelContainer.new()
+	lv_pill.position = Vector2(2.0, 49.0)
+	lv_pill.focus_mode = Control.FOCUS_NONE
+	lv_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lv_pill.add_theme_stylebox_override(&"panel", gear_sb.duplicate() as StyleBoxFlat)
+	hud_left.add_child(lv_pill)
+
+	_level_label = Label.new()
+	_level_label.text = "NV 1 | SP 1 | [TAB]"
+	UiStyleHelper.style_label(_level_label, 6, UiStyleHelper.COL_GOLD, true)
+	lv_pill.add_child(_level_label)
+
+	var skill_row: HBoxContainer = HBoxContainer.new()
+	skill_row.position = Vector2(6.0, 248.0)
+	skill_row.add_theme_constant_override(&"separation", 4)
+	skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(skill_row)
+	for s_i: int in range(2):
+		var sp: PanelContainer = PanelContainer.new()
+		sp.focus_mode = Control.FOCUS_NONE
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sp.add_theme_stylebox_override(&"panel", gear_sb.duplicate() as StyleBoxFlat)
+		skill_row.add_child(sp)
+		var sl: Label = Label.new()
+		sl.text = "[U] ---" if s_i == 0 else "[I] ---"
+		UiStyleHelper.style_label(sl, 6, Color(0.55, 0.94, 1.0, 1.0), true)
+		sp.add_child(sl)
+		_skill_labels.append(sl)
+
 	_combo_label = Label.new()
-	_combo_label.position = Vector2(10.0, 48.0)
+	_combo_label.position = Vector2(10.0, 68.0)
 	_combo_label.visible = false
 	UiStyleHelper.style_label(_combo_label, 9, UiStyleHelper.COL_GOLD, true)
 	_combo_label.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.14, 1.0))
@@ -461,8 +496,8 @@ func _build_ui() -> void:
 	_dlg_choice_guard.set_active(false)
 
 	_dlg_choice_panel = PanelContainer.new()
-	_dlg_choice_panel.position = Vector2(120.0, 102.0)
-	_dlg_choice_panel.custom_minimum_size = Vector2(330.0, 40.0)
+	_dlg_choice_panel.position = Vector2(88.0, 68.0)
+	_dlg_choice_panel.custom_minimum_size = Vector2(372.0, 40.0)
 	_dlg_choice_panel.visible = false
 	_dlg_choice_panel.focus_mode = Control.FOCUS_NONE
 	_dlg_choice_panel.add_theme_stylebox_override(
@@ -736,8 +771,18 @@ func _show_dialogue_choices() -> void:
 	for ch: Dictionary in _dlg_current_choices:
 		var cid: String = str(ch.get("id", ""))
 		var lbl: String = str(ch.get("label", "Escolher"))
+		var req_tr: String = str(ch.get("req_trait", ""))
 		var b: Button = Button.new()
-		b.text = lbl
+		if not req_tr.is_empty():
+			var tr_tag: String = TraitRegistry.get_trait_tag(req_tr)
+			if GameManager.progression.has_trait(req_tr):
+				b.text = "[TRACO: %s] %s" % [tr_tag, lbl]
+				b.modulate = Color(0.62, 0.98, 1.0, 1.0)
+			else:
+				b.text = "[BLOQUEADO — Requer %s] %s" % [tr_tag, lbl]
+				b.disabled = true
+		else:
+			b.text = lbl
 		UiStyleHelper.style_button(b, 7)
 		b.pressed.connect(_on_choice_picked.bind(cid))
 		b.focus_entered.connect(_play_choice_move)
@@ -750,12 +795,77 @@ func _show_dialogue_choices() -> void:
 
 
 func _on_choice_picked(choice_id: String) -> void:
+	for ch: Dictionary in _dlg_current_choices:
+		if str(ch.get("id", "")) == choice_id:
+			_apply_choice_effects(ch)
+			break
 	_dlg_waiting_choice = false
 	_dlg_choice_panel.visible = false
 	_dlg_choice_guard.set_active(false)
 	_dlg_current_choices = []
 	EventBus.dialogue_choice_selected.emit(choice_id)
 	_advance_dialogue()
+
+
+func _apply_choice_effects(ch: Dictionary) -> void:
+	var raw_aff: Variant = ch.get("affinity", {})
+	if raw_aff is Dictionary and not (raw_aff as Dictionary).is_empty():
+		var aff: Dictionary = raw_aff as Dictionary
+		GameManager.progression.add_affinity(str(aff.get("char", "")), int(aff.get("val", 0)))
+	var xp_val: int = int(ch.get("xp", 0))
+	if xp_val > 0:
+		GameManager.progression.add_xp(xp_val, GameManager.story_flags)
+	var core_val: int = int(ch.get("core", 0))
+	if core_val > 0:
+		EventBus.score_changed.emit(GameManager.score + core_val)
+	var sf: String = str(ch.get("set_flag", ""))
+	if not sf.is_empty():
+		GameManager.set_flag(sf, true)
+	var ut: String = str(ch.get("unlock_trait", ""))
+	if not ut.is_empty():
+		GameManager.progression.unlock_trait(ut)
+
+
+func _refresh_level_and_skills() -> void:
+	var prog: PlayerProgression = GameManager.progression
+	_on_player_xp_changed(prog.xp, prog.xp_for_next_level(), prog.level, prog.skill_points)
+	_on_skills_equipped_changed(
+		prog.equipped_active_skills[0], prog.equipped_active_skills[1]
+	)
+
+
+func _on_player_xp_changed(_xp: int, _xp_next: int, level: int, sp: int) -> void:
+	if _level_label != null:
+		var sp_tag: String = "SP %d!" % sp if sp > 0 else "TAB"
+		_level_label.text = "NV %d | %s" % [level, sp_tag]
+
+
+func _on_skills_equipped_changed(slot1_id: String, slot2_id: String) -> void:
+	var ids: Array[String] = [slot1_id, slot2_id]
+	var keys: Array[String] = ["U", "I"]
+	for i: int in range(mini(2, _skill_labels.size())):
+		var sid: String = ids[i]
+		var short_n: String = (
+			str(SkillRegistry.get_skill(sid).get("short", "---")) if not sid.is_empty() else "---"
+		)
+		_skill_labels[i].text = "[%s] %s" % [keys[i], short_n]
+		_skill_labels[i].modulate = Color(0.55, 0.96, 1.0, 1.0)
+
+
+func _on_skill_cooldown_updated(slot_idx: int, remaining: float, _total: float) -> void:
+	if slot_idx < 0 or slot_idx >= _skill_labels.size():
+		return
+	var sid: String = GameManager.progression.equipped_active_skills[slot_idx]
+	var short_n: String = (
+		str(SkillRegistry.get_skill(sid).get("short", "---")) if not sid.is_empty() else "---"
+	)
+	var key_n: String = "U" if slot_idx == 0 else "I"
+	if remaining > 0.05:
+		_skill_labels[slot_idx].text = "[%s] %.1fs" % [key_n, remaining]
+		_skill_labels[slot_idx].modulate = Color(0.56, 0.62, 0.72, 0.85)
+	else:
+		_skill_labels[slot_idx].text = "[%s] %s" % [key_n, short_n]
+		_skill_labels[slot_idx].modulate = Color(0.55, 0.96, 1.0, 1.0)
 
 
 func _play_choice_move() -> void:

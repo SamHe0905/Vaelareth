@@ -30,7 +30,10 @@ func _on_body_entered(body: Node2D) -> void:
 	if not body.is_in_group(&"player"):
 		return
 	EventBus.sfx_requested.emit(SFX_PICKUP, 0.06)
-	EventBus.score_changed.emit(GameManager.score + score_value)
+	var mods: Dictionary = GameManager.progression.get_combat_modifiers()
+	var core_mult: float = maxf(0.5, 1.0 + float(mods.get("core_pct", 0.0)))
+	var val: int = maxi(1, int(roundf(float(score_value) * core_mult)))
+	EventBus.score_changed.emit(GameManager.score + val)
 	if body is Player:
 		(body as Player).add_energy(energy_value)
 	queue_free()

@@ -54,7 +54,21 @@ func _spawn_region_content() -> void:
 		"varek", Vector2(246.0, 396.0), VAREK_TEX, "[E] Alto-Cmdt. Varek", _on_npc_interacted
 	)
 	_spawn_story_npc(
+		"noctis_deserter",
+		Vector2(616.0, 396.0),
+		VAREK_TEX,
+		"[E] Operario Desertor",
+		_on_npc_interacted,
+		true
+	)
+	_spawn_story_npc(
 		"vesper", Vector2(384.0, 118.0), VESPER_TEX, "[E] Resgatar Vesper", _on_npc_interacted
+	)
+	_spawn_zone_doorway(
+		"catacumbas_areia",
+		Vector2(676.0, 442.0),
+		"[E] Catacumbas de Areia",
+		Color(0.98, 0.72, 0.34, 1.0)
 	)
 
 	var enemy_spots: Array[Vector2] = [
@@ -63,9 +77,31 @@ func _spawn_region_content() -> void:
 		Vector2(318.0, 164.0),
 		Vector2(452.0, 164.0),
 	]
-	for pos: Vector2 in enemy_spots:
-		var e: FrostWraith = _spawn_enemy(pos, ENEMY_TEX, 54, 14, 58.0)
+	for idx_e: int in range(enemy_spots.size()):
+		var arch: FrostWraith.Archetype = (
+			FrostWraith.Archetype.RANGED_CASTER
+			if idx_e % 2 == 1
+			else FrostWraith.Archetype.HEAVY_SLAMMER
+		)
+		var e: FrostWraith = _spawn_archetype_enemy(
+			enemy_spots[idx_e], ENEMY_TEX, 58, 14, 58.0, arch
+		)
 		_guardians.append(e)
+
+	if not GameManager.progression.defeated_elites.has("hunt_02"):
+		_spawn_archetype_enemy(
+			Vector2(578.0, 152.0),
+			ENEMY_TEX,
+			160,
+			17,
+			62.0,
+			FrostWraith.Archetype.ELITE_CAPTAIN,
+			"hunt_02",
+			Color(1.0, 0.72, 0.36, 1.0)
+		)
+
+	_spawn_lore_tablet("codex_05", Vector2(148.0, 396.0))
+	_spawn_lore_tablet("codex_06", Vector2(296.0, 118.0))
 
 	_spawn_pickups_and_crates(
 		[
@@ -147,8 +183,18 @@ func _on_npc_interacted(npc_id: String) -> void:
 			},
 		]
 		EventBus.dialogue_requested.emit(v_lines)
+	elif npc_id == "noctis_deserter":
+		var was_q03: bool = GameManager.get_flag("q03_done")
+		if not was_q03:
+			GameManager.progression.start_quest("q03")
+			EventBus.dialogue_finished.connect(_finish_q03, CONNECT_ONE_SHOT)
+		EventBus.dialogue_requested.emit(DialogueActsEarly.act2_noctis_deserters(was_q03))
 	elif npc_id == "vesper":
 		_handle_vesper_scene()
+
+
+func _finish_q03() -> void:
+	GameManager.progression.complete_quest("q03", GameManager.story_flags)
 
 
 func _handle_vesper_scene() -> void:
@@ -232,6 +278,9 @@ func _handle_vesper_scene() -> void:
 func _complete_vesper_bond() -> void:
 	GameManager.set_flag("vesper_bonded", true)
 	GameManager.set_flag("dunas_done", true)
+	GameManager.progression.start_quest("q04")
+	GameManager.progression.complete_quest("q04", GameManager.story_flags)
+	GameManager.progression.add_affinity("vesper", 25)
 	EventBus.sfx_requested.emit(SFX_HEAL, 0.0)
 	EventBus.camera_shake_requested.emit(3.5, 0.25)
 	if _player != null:

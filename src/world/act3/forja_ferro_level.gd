@@ -7,6 +7,8 @@ const VAELOR_TEX: Texture2D = preload("res://src/assets/sprites/vaelor_sprite.pn
 const VESPER_TEX: Texture2D = preload("res://src/assets/sprites/vesper_sprite.png")
 const LORIAN_TEX: Texture2D = preload("res://src/assets/sprites/lorian_sprite.png")
 const ZEALOT_TEX: Texture2D = preload("res://src/assets/sprites/eclipse_zealot_sprite.png")
+const CALDRIS_TEX: Texture2D = preload("res://src/assets/sprites/caldris_sprite.png")
+const WARDEN_TEX: Texture2D = preload("res://src/assets/sprites/ash_warden_sprite.png")
 const BOSS_SCENE: PackedScene = preload("res://src/entities/enemies/campaign_boss.tscn")
 const SFX_BLAST: AudioStream = preload("res://src/assets/sfx/sfx_eclipse_blast.wav")
 
@@ -91,8 +93,42 @@ func _spawn_region_content() -> void:
 		Vector2(256.0, 168.0),
 		Vector2(512.0, 168.0),
 	]
-	for pos: Vector2 in zealot_spots:
-		_spawn_enemy(pos, ZEALOT_TEX, 68, 16, 64.0)
+	for idx_z: int in range(zealot_spots.size()):
+		var arch: FrostWraith.Archetype = (
+			FrostWraith.Archetype.BLINK_ASSASSIN
+			if idx_z % 2 == 0
+			else FrostWraith.Archetype.RANGED_CASTER
+		)
+		_spawn_archetype_enemy(zealot_spots[idx_z], ZEALOT_TEX, 74, 16, 66.0, arch)
+
+	_spawn_story_npc(
+		"captive_smith",
+		Vector2(598.0, 412.0),
+		CALDRIS_TEX,
+		"[E] Ferreiro Cativo",
+		_on_npc_interacted,
+		true
+	)
+	_spawn_zone_doorway(
+		"fornalha_oculta",
+		Vector2(632.0, 456.0),
+		"[E] Fornalha Oculta",
+		Color(1.0, 0.56, 0.24, 1.0)
+	)
+	if not GameManager.progression.defeated_elites.has("hunt_06"):
+		_spawn_archetype_enemy(
+			Vector2(588.0, 134.0),
+			WARDEN_TEX,
+			195,
+			19,
+			68.0,
+			FrostWraith.Archetype.ELITE_CAPTAIN,
+			"hunt_06",
+			Color(1.0, 0.44, 0.24, 1.0)
+		)
+	_spawn_lore_tablet("codex_14", Vector2(142.0, 134.0))
+	_spawn_lore_tablet("codex_15", Vector2(614.0, 344.0))
+	EventBus.elite_defeated.connect(_on_forja_elite)
 
 	_spawn_pickups_and_crates(
 		[
@@ -145,7 +181,18 @@ func _on_region_ready() -> void:
 		EventBus.objective_target_changed.emit(Vector2(384.0, 118.0), true)
 
 
-func _on_npc_interacted(_npc_id: String) -> void:
+func _on_forja_elite(hunt_id: String) -> void:
+	if hunt_id == "hunt_06":
+		GameManager.progression.complete_quest("q09", GameManager.story_flags)
+
+
+func _on_npc_interacted(npc_id: String) -> void:
+	if npc_id == "captive_smith":
+		var was_q09: bool = GameManager.get_flag("q09_done")
+		if not was_q09:
+			GameManager.progression.start_quest("q09")
+		EventBus.dialogue_requested.emit(DialogueActsLate.act3_forja_smiths(was_q09))
+		return
 	if _ambush_started or GameManager.get_flag("forja_done"):
 		return
 	_ambush_started = true

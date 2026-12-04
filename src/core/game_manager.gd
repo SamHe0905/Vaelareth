@@ -1,8 +1,9 @@
 extends Node
 
-enum GameState { BOOT, MAIN_MENU, PLAYING, DIALOGUE, PAUSED, GAME_OVER, WORLD_MAP }
+enum GameState { BOOT, MAIN_MENU, PLAYING, DIALOGUE, PAUSED, GAME_OVER, WORLD_MAP, JOURNAL }
 
 const MAIN_MENU_SCENE: String = "res://src/ui/main_menu.tscn"
+const PROLOGUE_SCENE: String = "res://src/world/prologue/vigilia_norte_level.tscn"
 const ACT1_SCENE: String = "res://src/world/geada_rubra_level.tscn"
 const GAME_OVER_SCENE: String = "res://src/ui/game_over.tscn"
 const EPILOGUE_SCENE: String = "res://src/ui/epilogue_screen.tscn"
@@ -14,14 +15,15 @@ var selected_style_id: String = "espadachim_arcano"
 var score: int = 0
 var rune_word_learned: bool = false
 var dragon_repelled: bool = false
-var current_region_id: String = "geada_rubra"
+var current_region_id: String = "vigilia_norte"
 var weapon_tier: int = 0
 var faction_id: String = ""
 var vesper_fate: String = ""
 var solvyrn_fate: String = ""
 var story_flags: Dictionary = {}
-var unlocked_regions: Array[String] = ["geada_rubra"]
+var unlocked_regions: Array[String] = ["vigilia_norte"]
 var pending_save_data: Dictionary = {}
+var progression: PlayerProgression = PlayerProgression.new()
 
 var _is_transitioning: bool = false
 var _hitstop_remaining: float = 0.0
@@ -34,6 +36,7 @@ var _crt_mat: ShaderMaterial
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	progression.reset_for_style(selected_style_id)
 	_build_transition_overlay()
 	_build_crt_overlay()
 	EventBus.scene_change_requested.connect(change_scene)
@@ -42,9 +45,12 @@ func _ready() -> void:
 	EventBus.score_changed.connect(_on_score_changed)
 	EventBus.rune_word_learned.connect(_on_rune_word_learned)
 	EventBus.hitstop_requested.connect(trigger_hitstop)
+	EventBus.elite_defeated.connect(_on_elite_defeated)
 
 
 func _process(delta: float) -> void:
+	if current_state == GameState.PLAYING or current_state == GameState.DIALOGUE:
+		progression.playtime_sec += delta
 	if _hitstop_remaining > 0.0:
 		var real_dt: float = delta / maxf(0.01, Engine.time_scale)
 		_hitstop_remaining = maxf(0.0, _hitstop_remaining - real_dt)
@@ -71,6 +77,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			2.0
 		)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"open_journal"):
+		if current_state == GameState.PLAYING:
+			EventBus.journal_requested.emit(0)
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause"):
 		if current_state == GameState.PLAYING:
 			set_state(GameState.PAUSED)
@@ -118,25 +128,26 @@ func apply_crt_intensity(value: float) -> void:
 		_crt_mat.set_shader_parameter(&"intensity", clampf(value, 0.25, 1.5))
 
 
-func reset_run(style_id: String = "") -> void:
+func reset_run(style_id: String = "", origin_traits: Array[String] = []) -> void:
 	if not style_id.is_empty():
 		selected_style_id = style_id
 	score = 0
 	rune_word_learned = false
 	dragon_repelled = false
-	current_region_id = "geada_rubra"
+	current_region_id = "vigilia_norte"
 	weapon_tier = 0
 	faction_id = ""
 	vesper_fate = ""
 	solvyrn_fate = ""
 	story_flags = {}
-	unlocked_regions = ["geada_rubra"]
+	unlocked_regions = ["vigilia_norte", "geada_rubra"]
 	pending_save_data = {}
+	progression.reset_for_style(selected_style_id, origin_traits)
 
 
-func start_new_game(style_id: String) -> void:
-	reset_run(style_id)
-	change_scene(ACT1_SCENE, GameState.PLAYING)
+func start_new_game(style_id: String, origin_traits: Array[String] = []) -> void:
+	reset_run(style_id, origin_traits)
+	change_scene(PROLOGUE_SCENE, GameState.PLAYING)
 
 
 func continue_saved_game() -> void:
@@ -154,6 +165,7 @@ func continue_saved_game() -> void:
 
 func set_flag(flag_name: String, value: bool = true) -> void:
 	story_flags[flag_name] = value
+	progression.refresh_story_milestones(story_flags)
 	EventBus.story_flag_changed.emit(flag_name, value)
 
 
@@ -184,6 +196,10 @@ func set_faction(new_faction_id: String) -> void:
 		return
 	faction_id = new_faction_id
 	set_flag("faction_chosen", true)
+	if new_faction_id == "noctis":
+		progression.unlock_trait("disciplina_noctis")
+	elif new_faction_id == "solaria":
+		progression.unlock_trait("harmonia_solaria")
 	EventBus.faction_changed.emit(faction_id)
 
 
@@ -191,7 +207,13 @@ func try_upgrade_weapon() -> Dictionary:
 	var next_tier: Dictionary = CampaignRegistry.get_next_weapon_tier(weapon_tier)
 	if next_tier.is_empty():
 		return {"ok": false, "reason": "max", "tier": CampaignRegistry.get_weapon_tier(weapon_tier)}
-	var cost: int = int(next_tier.get("cost", 999))
+	var req_flag: String = str(next_tier.get("req_flag", ""))
+	if not req_flag.is_empty() and not get_flag(req_flag):
+		return {"ok": false, "reason": "locked", "tier": next_tier}
+	var base_cost: int = int(next_tier.get("cost", 999))
+	var mods: Dictionary = progression.get_combat_modifiers()
+	var disc: float = 1.0 + float(mods.get("forge_cost_pct", 0.0))
+	var cost: int = maxi(1, int(roundf(float(base_cost) * disc)))
 	if score < cost:
 		return {"ok": false, "reason": "cost", "tier": next_tier}
 	score -= cost
@@ -211,8 +233,11 @@ func get_syllable_count() -> int:
 
 func get_bm3_profile() -> Dictionary:
 	var info: Dictionary = CampaignRegistry.get_faction_info(faction_id)
-	var dur: float = float(info.get("bm3_duration", 12.0))
-	var dmg_mult: float = float(info.get("bm3_dmg_mult", 1.0))
+	var mods: Dictionary = progression.get_combat_modifiers()
+	var dur: float = float(info.get("bm3_duration", 12.0)) + float(mods.get("bm3_dur_flat", 0.0))
+	var dmg_mult: float = (
+		float(info.get("bm3_dmg_mult", 1.0)) + float(mods.get("bm3_dmg_pct", 0.0))
+	)
 	var regen: float = float(info.get("bm3_regen", 0.0))
 	var col: Color = info.get("color", Color(1.0, 0.84, 0.28, 1.0)) as Color
 	if get_flag("solvyrn_met"):
@@ -245,6 +270,7 @@ func build_save_payload(player_hp: int, player_pos: Vector2) -> Dictionary:
 		"solvyrn_fate": solvyrn_fate,
 		"story_flags": story_flags.duplicate(true),
 		"unlocked_regions": region_list,
+		"progression": progression.to_dict(),
 	}
 
 
@@ -254,14 +280,14 @@ func apply_save_payload(data: Dictionary) -> void:
 	rune_word_learned = bool(data.get("rune_word_learned", false))
 	dragon_repelled = bool(data.get("dragon_repelled", false))
 	current_region_id = str(data.get("current_region_id", "geada_rubra"))
-	weapon_tier = clampi(int(data.get("weapon_tier", 0)), 0, 3)
+	weapon_tier = clampi(int(data.get("weapon_tier", 0)), 0, 5)
 	faction_id = str(data.get("faction_id", ""))
 	vesper_fate = str(data.get("vesper_fate", ""))
 	solvyrn_fate = str(data.get("solvyrn_fate", ""))
 	var raw_flags: Variant = data.get("story_flags", {})
 	story_flags = (raw_flags as Dictionary).duplicate(true) if raw_flags is Dictionary else {}
 	unlocked_regions = []
-	var raw_regions: Variant = data.get("unlocked_regions", ["geada_rubra"])
+	var raw_regions: Variant = data.get("unlocked_regions", ["vigilia_norte", "geada_rubra"])
 	if raw_regions is Array:
 		for item: Variant in (raw_regions as Array):
 			var rid: String = str(item)
@@ -269,6 +295,11 @@ func apply_save_payload(data: Dictionary) -> void:
 				unlocked_regions.append(rid)
 	if not unlocked_regions.has("geada_rubra"):
 		unlocked_regions.insert(0, "geada_rubra")
+	var raw_prog: Variant = data.get("progression", {})
+	progression.from_dict(
+		raw_prog as Dictionary if raw_prog is Dictionary else {}, selected_style_id
+	)
+	progression.refresh_story_milestones(story_flags)
 
 
 func set_state(new_state: GameState) -> void:
@@ -277,7 +308,7 @@ func set_state(new_state: GameState) -> void:
 	_hitstop_remaining = 0.0
 	Engine.time_scale = 1.0
 	current_state = new_state
-	get_tree().paused = (current_state == GameState.PAUSED)
+	get_tree().paused = (current_state == GameState.PAUSED or current_state == GameState.JOURNAL)
 	EventBus.game_state_changed.emit(current_state)
 
 
@@ -325,6 +356,11 @@ func _on_score_changed(new_score: int) -> void:
 
 func _on_rune_word_learned(_title: String, _subtitle: String) -> void:
 	rune_word_learned = true
+	story_flags["rune_word_learned"] = true
+
+
+func _on_elite_defeated(hunt_id: String) -> void:
+	progression.record_elite_defeat(hunt_id, story_flags)
 
 
 func _build_transition_overlay() -> void:

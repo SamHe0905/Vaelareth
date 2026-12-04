@@ -78,9 +78,31 @@ func _trigger_dialogue() -> void:
 				"portrait": "aldric",
 				"text": (
 					"...Ha segredos da fundacao da Torre que nao posso revelar aqui. "
-					+ "Libero os Portais Warp: procure a pesquisadora Vesper e siga "
-					+ "para Dunas do Clamor e Porto Brasa."
+					+ "Libero os Portais Warp: procure a pesquisadora Vesper nas Dunas "
+					+ "e reuna-se a Lorian, Elara e Kora em Porto Brasa."
 				),
+				"choices": [
+					{
+						"id": "aldric_press_scar",
+						"label": "A fivela na cratera e a mascara provam que voce mentiu!",
+						"req_trait": "cicatriz_reator",
+						"affinity": {"char": "aldric", "val": -5},
+						"xp": 45,
+					},
+					{
+						"id": "aldric_eye_analyze",
+						"label": "Seu Olho Core vibra na mesma frequencia do Muro Runico.",
+						"req_trait": "mente_analitica",
+						"affinity": {"char": "aldric", "val": 10},
+						"xp": 50,
+					},
+					{
+						"id": "aldric_accept",
+						"label": "Vou encontrar Vesper e descobrir a verdade por conta propria.",
+						"affinity": {"char": "aldric", "val": 6},
+						"xp": 30,
+					},
+				],
 			},
 		]
 	elif GameManager.rune_word_learned:

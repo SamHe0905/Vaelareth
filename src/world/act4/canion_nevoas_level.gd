@@ -70,6 +70,12 @@ func _spawn_region_content() -> void:
 		"[E] Silaba III: VAER",
 		_on_npc_interacted
 	)
+	_spawn_zone_doorway(
+		"raizes_submersas",
+		Vector2(656.0, 436.0),
+		"[E] Raizes Submersas",
+		Color(0.28, 0.96, 0.82, 1.0)
+	)
 
 	var spots: Array[Vector2] = [
 		Vector2(210.0, 250.0),
@@ -78,8 +84,21 @@ func _spawn_region_content() -> void:
 		Vector2(436.0, 146.0),
 		Vector2(384.0, 314.0),
 	]
-	for pos: Vector2 in spots:
-		_spawn_enemy(pos, ENEMY_TEX, 76, 17, 66.0, Color(0.68, 0.96, 1.0, 1.0))
+	for idx_c: int in range(spots.size()):
+		var arch: FrostWraith.Archetype = (
+			FrostWraith.Archetype.HEAVY_SLAMMER
+			if idx_c == 4
+			else (
+				FrostWraith.Archetype.RANGED_CASTER
+				if idx_c % 2 == 0
+				else FrostWraith.Archetype.BLINK_ASSASSIN
+			)
+		)
+		_spawn_archetype_enemy(
+			spots[idx_c], ENEMY_TEX, 82, 17, 68.0, arch, "", Color(0.68, 0.96, 1.0, 1.0)
+		)
+
+	_spawn_lore_tablet("codex_19", Vector2(384.0, 224.0))
 
 	_spawn_pickups_and_crates(
 		[
@@ -234,5 +253,13 @@ func _talk_caldris() -> void:
 
 func _finish_caldris() -> void:
 	GameManager.set_flag("caldris_met", true)
+	GameManager.unlock_region("raizes_submersas")
+	GameManager.progression.start_quest("q12")
+	GameManager.progression.add_affinity("caldris", 15)
 	EventBus.score_changed.emit(GameManager.score + 100)
+	EventBus.banner_requested.emit(
+		"RAIZES SUBMERSAS DESBLOQUEADA!",
+		"Ajude Sir Caldris a coletar o Antidoto de Cristal (Missao Q12)!",
+		3.6
+	)
 	_refresh_objective()

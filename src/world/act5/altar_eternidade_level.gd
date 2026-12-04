@@ -181,11 +181,21 @@ func _on_lorian_freed(_id: String) -> void:
 	if _player != null:
 		_player.health_component.heal(_player.health_component.max_hp)
 		_player.add_energy(100.0)
+	var full_bond: bool = (
+		GameManager.get_flag("porto_dock_scene")
+		and GameManager.get_flag("q07_done")
+		and GameManager.get_flag("q17_done")
+	)
 	var dock_line: String = (
-		"Eu... lembrei do cais de Porto Brasa, Kaelen! Vou usar meu ultimo "
-		+ "sopro para arrancar Valkharon do meu corpo e prender suas asas!"
-		if GameManager.get_flag("porto_dock_scene")
-		else "A coroa rachou... estou expulsando Valkharon de dentro de mim! Acabe com ele!"
+		"Eu ouvi o rosario de Porto Brasa e lembro de cada palavra no Subsolo, "
+		+ "Kaelen! Nao sou uma peca — sou seu irmao! Prendi as asas de Valkharon!"
+		if full_bond
+		else (
+			"Eu... lembrei do cais de Porto Brasa, Kaelen! Vou usar meu ultimo "
+			+ "sopro para arrancar Valkharon do meu corpo e prender suas asas!"
+			if GameManager.get_flag("porto_dock_scene")
+			else "A coroa rachou... estou expulsando Valkharon de dentro de mim! Acabe com ele!"
+		)
 	)
 	var transition_lines: Array[Dictionary] = [
 		{"speaker": "Lorian", "portrait": "lorian", "text": dock_line},

@@ -57,7 +57,26 @@ func _open_forge_dialogue() -> void:
 		EventBus.dialogue_requested.emit(max_lines)
 		return
 
-	var cost: int = int(nxt.get("cost", 120))
+	var req_flag: String = str(nxt.get("req_flag", ""))
+	if not req_flag.is_empty() and not GameManager.get_flag(req_flag):
+		var locked_lines: Array[Dictionary] = [
+			{
+				"speaker": "Forja de Nucleo",
+				"portrait": "kaelen",
+				"text": (
+					"Liga atual: %s. A proxima forja (%s) exige o poder "
+					+ "despertado nos Atos avancados da campanha."
+				) % [str(cur.get("name", "Osmium")), str(nxt.get("name", ""))],
+			},
+		]
+		EventBus.dialogue_requested.emit(locked_lines)
+		return
+
+	var base_cost: int = int(nxt.get("cost", 120))
+	var mods: Dictionary = GameManager.progression.get_combat_modifiers()
+	var cost: int = maxi(
+		1, int(roundf(float(base_cost) * (1.0 + float(mods.get("forge_cost_pct", 0.0)))))
+	)
 	var nxt_name: String = str(nxt.get("name", ""))
 	var nxt_desc: String = str(nxt.get("desc", ""))
 	var can_afford: bool = GameManager.score >= cost

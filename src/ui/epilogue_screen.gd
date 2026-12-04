@@ -33,6 +33,7 @@ func _ready() -> void:
 static func build_epilogue_slides(
 	faction: String, vesper_fate: String, solvyrn_fate: String
 ) -> Array[Dictionary]:
+	var treaty: bool = GameManager.get_flag("q15_done")
 	var fac_text: String = (
 		"Sob a bandeira da Torre dos Sabios, Aldric abriu os arquivos secretos "
 		+ "e inaugurou uma nova ordem de transparencia sobre a Tecnologia de Nucleo."
@@ -50,6 +51,11 @@ static func build_epilogue_slides(
 			+ "uma guarda continental para impedir que outra seita jamais toque um Nucleo."
 		)
 		fac_portrait = "varek"
+	if treaty:
+		fac_text += (
+			" Gracas ao Tratado das Tres Bandeiras, Solaria, Noctis e a Torre "
+			+ "selaram a primeira paz duradoura em dois seculos."
+		)
 
 	var vesper_text: String = (
 		"Livre do selo rubi de Vaelor, Vesper assumiu a catedra de Pesquisa de "
@@ -72,10 +78,58 @@ static func build_epilogue_slides(
 		)
 	)
 
+	var caldris_text: String = (
+		"Estabilizado pela seiva simbiotica das Raizes Submersas, Sir Caldris "
+		+ "ensinou engenheiros das tres nacoes a construir reatores livres do "
+		+ "sofrimento draconico — redimindo mil anos de culpa da Concordia."
+		if GameManager.get_flag("raizes_done")
+		else (
+			"Embora o cristal tenha silenciado o corpo de Sir Caldris no Canion "
+			+ "das Nevoas, seus cadernos cifrados tornaram-se o fundamento da nova "
+			+ "ciencia etica de Vaelareth."
+		)
+	)
+
+	var full_bond: bool = (
+		GameManager.get_flag("porto_dock_scene")
+		and GameManager.get_flag("q07_done")
+		and GameManager.get_flag("q17_done")
+	)
+	var lorian_text: String = (
+		"Ao por do sol no cais de Porto Brasa, Kaelen, Elara e Kora ergueram "
+		+ "lanternas — e pela primeira vez, Lorian sorriu em paz ao lado deles, "
+		+ "liberto da coroa abissal gracas ao vinculo inquebravel que construiram."
+		if full_bond
+		else (
+			"Ao por do sol no cais de Porto Brasa, Kaelen, Elara e Kora "
+			+ "ergueram lanternas ao mar em memoria da coragem de Lorian, cuja "
+			+ "ultima fagulha de lucidez salvou o mundo inteiro."
+		)
+	)
+
+	var prog: PlayerProgression = GameManager.progression
+	var trait_names: Array[String] = []
+	for tid: String in prog.equipped_traits:
+		trait_names.append(TraitRegistry.get_trait_tag(tid))
+	var traits_line: String = ", ".join(trait_names) if not trait_names.is_empty() else "Padrao"
+	var mastery_body: String = (
+		"Nivel Alcancado: %d  |  Skills Desbloqueadas: %d/18\n"
+		+ "Tracos Ativos: %s\n"
+		+ "Codice de Lore: %d/24  |  Cacadas de Elite: %d/9\n"
+		+ "Zonas Exploradas: %d/15"
+	) % [
+		prog.level,
+		prog.unlocked_skills.size(),
+		traits_line,
+		prog.unlocked_codex.size(),
+		prog.defeated_elites.size(),
+		GameManager.unlocked_regions.size(),
+	]
+
 	var tier_info: Dictionary = CampaignRegistry.get_weapon_tier(GameManager.weapon_tier)
 	var credits_body: String = (
 		"VAELARETH: VESTIGIO DO TERCEIRO DESPERTAR\n"
-		+ "Campanha Completa (Atos I a V)\n\n"
+		+ "Campanha Completa (Prologo + Atos I a V)\n\n"
 		+ "Lamina Final: %s  |  Fragmentos Core: %d\n"
 		+ "Direcao, Historia, Arte 16-bit & Som: Equipe Vaelareth\n"
 		+ "Engine: Godot 4.7.2 (GL Compatibility 480x270)\n"
@@ -88,8 +142,8 @@ static func build_epilogue_slides(
 			"portrait": "kaelen",
 			"text": (
 				"Com Vaelor derrotado e Valkharon selado pela Palavra da Mortalidade, "
-				+ "Kaelen retornou as neves de Geada Rubra. A cicatriz em seu rosto "
-				+ "finalmente deixou de arder — a verdade foi devolvida ao seu povo."
+				+ "Kaelen retornou a Vigilia do Norte e as neves de Geada Rubra. "
+				+ "A cicatriz deixou de arder — a verdade foi devolvida ao seu povo."
 			),
 		},
 		{
@@ -108,13 +162,19 @@ static func build_epilogue_slides(
 			"text": solvyrn_text,
 		},
 		{
-			"title": "EPILOGO V — A PROMESSA DE PORTO BRASA",
+			"title": "EPILOGO V — A CIENCIA DE SIR CALDRIS",
+			"portrait": "caldris",
+			"text": caldris_text,
+		},
+		{
+			"title": "EPILOGO VI — A PROMESSA DE PORTO BRASA",
 			"portrait": "elara",
-			"text": (
-				"Ao por do sol no cais de Porto Brasa, Kaelen, Elara e Kora "
-				+ "ergueram lanternas ao mar em memoria da coragem de Lorian, cuja "
-				+ "ultima fagulha de lucidez salvou o mundo inteiro."
-			),
+			"text": lorian_text,
+		},
+		{
+			"title": "EPILOGO VII — LEGADO DO PORTADOR",
+			"portrait": "kaelen",
+			"text": mastery_body,
 		},
 		{
 			"title": "CREDITOS FINAIS — FIM DA CAMPANHA",

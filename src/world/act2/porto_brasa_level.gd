@@ -8,9 +8,13 @@ const KORA_TEX: Texture2D = preload("res://src/assets/sprites/kora_sprite.png")
 const LYRA_TEX: Texture2D = preload("res://src/assets/sprites/lyra_sprite.png")
 const VAREK_TEX: Texture2D = preload("res://src/assets/sprites/varek_sprite.png")
 const ALDRIC_TEX: Texture2D = preload("res://src/assets/sprites/aldric_sprite.png")
+const VAELOR_TEX: Texture2D = preload("res://src/assets/sprites/vaelor_sprite.png")
+const ZEALOT_TEX: Texture2D = preload("res://src/assets/sprites/eclipse_zealot_sprite.png")
 const SFX_BM3: AudioStream = preload("res://src/assets/sfx/sfx_bm3_activate.wav")
 
 var _awaiting_faction_choice: bool = false
+var _draven_npc: StoryNpc = null
+var _draven_spawned: bool = false
 
 
 func _get_region_id() -> String:
@@ -92,6 +96,19 @@ func _spawn_region_content() -> void:
 		[Vector2(548.0, 280.0)]
 	)
 
+	if not GameManager.get_flag("q06_done"):
+		_draven_npc = _spawn_story_npc(
+			"draven_pier",
+			Vector2(648.0, 296.0),
+			VAELOR_TEX,
+			"[E] Corsario Draven (Kora)",
+			_on_npc_interacted,
+			true
+		)
+	_spawn_lore_tablet("codex_09", Vector2(128.0, 224.0))
+	_spawn_lore_tablet("codex_10", Vector2(640.0, 224.0))
+	EventBus.elite_defeated.connect(_on_porto_elite_defeated)
+
 	_spawn_halo_list([
 		{"pos": Vector2(384.0, 412.0), "col": Color(1.0, 0.64, 0.28, 0.42)},
 		{"pos": Vector2(334.0, 162.0), "col": Color(0.84, 0.56, 1.0, 0.30)},
@@ -147,8 +164,34 @@ func _refresh_objective() -> void:
 func _on_npc_interacted(npc_id: String) -> void:
 	if npc_id == "dock_group" or npc_id == "elara_dock" or npc_id == "kora_dock":
 		_play_dock_scene()
+	elif npc_id == "draven_pier" and not _draven_spawned:
+		_draven_spawned = true
+		GameManager.progression.start_quest("q06")
+		EventBus.dialogue_finished.connect(_spawn_draven_elite, CONNECT_ONE_SHOT)
+		EventBus.dialogue_requested.emit(DialogueActsEarly.act2_kora_draven_intro())
 	elif npc_id == "faction_council" or npc_id == "lyra_plaza" or npc_id == "varek_plaza":
 		_open_faction_choice()
+
+
+func _spawn_draven_elite() -> void:
+	if is_instance_valid(_draven_npc):
+		_draven_npc.queue_free()
+	_spawn_archetype_enemy(
+		Vector2(636.0, 296.0),
+		ZEALOT_TEX,
+		175,
+		17,
+		72.0,
+		FrostWraith.Archetype.ELITE_CAPTAIN,
+		"hunt_04",
+		Color(1.0, 0.36, 0.44, 1.0)
+	)
+
+
+func _on_porto_elite_defeated(hunt_id: String) -> void:
+	if hunt_id == "hunt_04":
+		GameManager.progression.complete_quest("q06", GameManager.story_flags)
+		GameManager.progression.add_affinity("kora", 25)
 
 
 func _play_dock_scene() -> void:
@@ -204,11 +247,16 @@ func _play_dock_scene() -> void:
 
 func _finish_dock_scene() -> void:
 	GameManager.set_flag("porto_dock_scene", true)
+	GameManager.unlock_region("subsolo_bastiao")
+	GameManager.progression.add_affinity("lorian", 20)
+	GameManager.progression.add_affinity("elara", 15)
+	GameManager.progression.add_affinity("kora", 15)
+	GameManager.progression.start_quest("q07")
 	EventBus.score_changed.emit(GameManager.score + 80)
 	EventBus.banner_requested.emit(
 		"PROMESSA DE PORTO BRASA",
-		"Vinculo selado com Lorian, Elara e Kora! (+80 Core)",
-		3.6
+		"Traco Ancora desbloqueado! Subsolo do Bastiao aberto para Lorian!",
+		3.8
 	)
 	_refresh_objective()
 

@@ -22,6 +22,7 @@ var _anim_timer: float = 0.0
 var _focus_guard: UiFocusGuard
 var _logo_rect: TextureRect
 var _options_panel: OptionsPanel
+var _prologue_modal: PrologueIntroModal
 var _style_btn: Button
 var _style_name_lbl: Label
 var _style_desc: Label
@@ -97,7 +98,7 @@ func _build_ui() -> void:
 	cmd_vbox.add_theme_constant_override(&"separation", 4)
 	add_child(cmd_vbox)
 
-	_new_game_btn = _make_cmd("NOVO JOGO — ATO I", _on_new_game_pressed)
+	_new_game_btn = _make_cmd("NOVO JOGO — PROLOGO", _on_new_game_pressed)
 	_continue_btn = _make_cmd("CONTINUAR (SLOT 0)", _on_continue_pressed)
 	_style_btn = _make_cmd("ESTILO: ESPADACHIM", _on_cycle_style_pressed)
 	_options_btn = _make_cmd("OPCOES", _on_options_pressed)
@@ -156,8 +157,8 @@ func _build_ui() -> void:
 	# Ultra-clean centered bottom footer
 	var footer: Label = Label.new()
 	footer.text = (
-		"WASD: MOVER | J: COMBO | K: DASH | "
-		+ "L/Q: BM3 | E: INTERAGIR | F10: CRT | F11: FULLSCREEN"
+		"WASD: MOVER | J: COMBO | K: DASH | U/I: SKILLS | "
+		+ "L/Q: BM3 | TAB: GRIMORIO | E: INTERAGIR | F11: FULL"
 	)
 	footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	footer.offset_top = -13.0
@@ -176,6 +177,16 @@ func _build_ui() -> void:
 	_options_panel.offset_bottom = 114.0
 	_options_panel.dismissed.connect(_on_options_dismissed)
 	add_child(_options_panel)
+
+	_prologue_modal = PrologueIntroModal.new()
+	_prologue_modal.set_anchors_preset(Control.PRESET_CENTER)
+	_prologue_modal.offset_left = -212.0
+	_prologue_modal.offset_right = 212.0
+	_prologue_modal.offset_top = -114.0
+	_prologue_modal.offset_bottom = 114.0
+	_prologue_modal.dismissed.connect(_on_prologue_dismissed)
+	_prologue_modal.campaign_confirmed.connect(_on_campaign_confirmed)
+	add_child(_prologue_modal)
 
 	_update_style_display()
 
@@ -219,7 +230,17 @@ func _update_style_display() -> void:
 
 func _on_new_game_pressed() -> void:
 	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
-	GameManager.start_new_game(STYLES[_style_idx].style_id)
+	_focus_guard.set_active(false)
+	_prologue_modal.open_modal()
+
+
+func _on_prologue_dismissed() -> void:
+	_focus_guard.set_active(true)
+	_new_game_btn.grab_focus.call_deferred()
+
+
+func _on_campaign_confirmed(origin_traits: Array[String]) -> void:
+	GameManager.start_new_game(STYLES[_style_idx].style_id, origin_traits)
 
 
 func _on_continue_pressed() -> void:

@@ -56,6 +56,19 @@ func _spawn_region_content() -> void:
 		"[E] Cadernos de Caldris",
 		_on_npc_interacted
 	)
+	_spawn_story_npc(
+		"rail_terminal",
+		Vector2(174.0, 396.0),
+		VAULT_TEX,
+		"[E] Terminal Ferroviario",
+		_on_npc_interacted
+	)
+	_spawn_zone_doorway(
+		"subsolo_bastiao",
+		Vector2(668.0, 442.0),
+		"[E] Subsolo do Bastiao",
+		Color(0.46, 0.80, 1.0, 1.0)
+	)
 
 	var enemy_spots: Array[Vector2] = [
 		Vector2(320.0, 312.0),
@@ -64,11 +77,22 @@ func _spawn_region_content() -> void:
 		Vector2(300.0, 152.0),
 		Vector2(468.0, 152.0),
 	]
-	for pos: Vector2 in enemy_spots:
-		var e: FrostWraith = _spawn_enemy(
-			pos, ENEMY_TEX, 60, 15, 62.0, Color(0.84, 0.90, 1.0, 1.0)
+	for idx_b: int in range(enemy_spots.size()):
+		var arch: FrostWraith.Archetype = (
+			FrostWraith.Archetype.HEAVY_SLAMMER
+			if idx_b == 2
+			else (
+				FrostWraith.Archetype.RANGED_CASTER
+				if idx_b % 2 == 1
+				else FrostWraith.Archetype.CHASER
+			)
+		)
+		var e: FrostWraith = _spawn_archetype_enemy(
+			enemy_spots[idx_b], ENEMY_TEX, 64, 15, 62.0, arch, "", Color(0.84, 0.90, 1.0, 1.0)
 		)
 		_guardians.append(e)
+
+	_spawn_lore_tablet("codex_11", Vector2(588.0, 396.0))
 
 	_spawn_pickups_and_crates(
 		[
@@ -129,6 +153,25 @@ func _count_alive_guardians() -> int:
 
 
 func _on_npc_interacted(npc_id: String) -> void:
+	if npc_id == "rail_terminal":
+		var was_q08: bool = GameManager.get_flag("q08_done")
+		if not was_q08:
+			GameManager.progression.start_quest("q08")
+			GameManager.progression.complete_quest("q08", GameManager.story_flags)
+			GameManager.unlock_region("subsolo_bastiao")
+		var r_lines: Array[Dictionary] = [
+			{
+				"speaker": "Terminal Ferroviario da Concordia",
+				"portrait": "caldris",
+				"text": (
+					"Acesso ao Subsolo do Bastiao restaurado! Registros mostram "
+					+ "que os vagoes da Era Honoravel levavam cilindros de estase "
+					+ "direto para o laboratorio subterraneo de Sir Caldris."
+				),
+			},
+		]
+		EventBus.dialogue_requested.emit(r_lines)
+		return
 	if npc_id != "caldris_vault":
 		return
 	if _count_alive_guardians() > 0 and not GameManager.get_flag("caldris_notes"):
@@ -180,6 +223,7 @@ func _on_npc_interacted(npc_id: String) -> void:
 
 func _complete_bastiao() -> void:
 	GameManager.set_flag("caldris_notes", true)
+	GameManager.unlock_region("subsolo_bastiao")
 	GameManager.unlock_region("forja_ferro")
 	EventBus.sfx_requested.emit(SFX_WORD, 0.0)
 	EventBus.score_changed.emit(GameManager.score + 120)

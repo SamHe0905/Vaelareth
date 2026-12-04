@@ -19,9 +19,13 @@ const SHARD_SCENE: PackedScene = preload("res://src/world/core_shard_pickup.tscn
 const CRATE_SCENE: PackedScene = preload("res://src/world/destructible_crate.tscn")
 const ELIXIR_SCENE: PackedScene = preload("res://src/world/healing_elixir_pickup.tscn")
 const LORE_SCENE: PackedScene = preload("res://src/world/lore_tablet.tscn")
+const DOOR_SCENE: PackedScene = preload("res://src/world/puzzles/zone_doorway.tscn")
+const STORY_NPC_SCENE: PackedScene = preload("res://src/entities/npcs/story_npc.tscn")
+const ALDRIC_TEX: Texture2D = preload("res://src/assets/sprites/aldric_sprite.png")
 const HUD_SCENE: PackedScene = preload("res://src/ui/hud.tscn")
 const PAUSE_SCENE: PackedScene = preload("res://src/ui/pause_menu.tscn")
 const WORLD_MAP_SCENE: PackedScene = preload("res://src/ui/world_map_overlay.tscn")
+const JOURNAL_SCENE: PackedScene = preload("res://src/ui/journal_overlay.tscn")
 
 const WORLD_W: int = 768
 const WORLD_H: int = 512
@@ -36,6 +40,7 @@ var _halos: Array[Sprite2D] = []
 var _halo_time: float = 0.0
 var _boss_spawned: bool = false
 var _storm_tint: CanvasModulate
+var _gallery_wraiths: Array[FrostWraith] = []
 
 
 func _ready() -> void:
@@ -70,6 +75,9 @@ func _ready() -> void:
 
 	var world_map: CanvasLayer = WORLD_MAP_SCENE.instantiate() as CanvasLayer
 	add_child(world_map)
+
+	var journal: CanvasLayer = JOURNAL_SCENE.instantiate() as CanvasLayer
+	add_child(journal)
 
 	GameManager.current_region_id = "geada_rubra"
 	GameManager.unlock_region("geada_rubra")
@@ -181,8 +189,30 @@ func _spawn_entities() -> void:
 	_ysort.add_child(wall)
 
 	var tablet: LoreTablet = LORE_SCENE.instantiate() as LoreTablet
+	tablet.codex_id = "codex_01"
 	tablet.position = Vector2(548.0, 424.0)
 	_ysort.add_child(tablet)
+
+	var tablet2: LoreTablet = LORE_SCENE.instantiate() as LoreTablet
+	tablet2.codex_id = "codex_04"
+	tablet2.position = Vector2(188.0, 128.0)
+	_ysort.add_child(tablet2)
+
+	var doran: StoryNpc = STORY_NPC_SCENE.instantiate() as StoryNpc
+	doran.npc_id = "doran_miner"
+	doran.position = Vector2(598.0, 444.0)
+	doran.sprite_texture = ALDRIC_TEX
+	doran.prompt_text = "[E] Capataz Doran"
+	doran.flip_horizontal = true
+	doran.interacted.connect(_on_doran_interacted)
+	_ysort.add_child(doran)
+
+	var crypt_door: ZoneDoorway = DOOR_SCENE.instantiate() as ZoneDoorway
+	crypt_door.target_region_id = "cripta_glacial"
+	crypt_door.prompt_text = "[E] Cripta Glacial"
+	crypt_door.accent_color = Color(0.45, 0.94, 1.0, 1.0)
+	crypt_door.position = Vector2(674.0, 464.0)
+	_ysort.add_child(crypt_door)
 
 	var crate_spots: Array[Vector2] = [
 		Vector2(228.0, 422.0),
@@ -208,10 +238,25 @@ func _spawn_entities() -> void:
 		Vector2(522.0, 154.0),
 		Vector2(620.0, 368.0),
 	]
-	for pos: Vector2 in wraith_spots:
+	for idx_w: int in range(wraith_spots.size()):
 		var w: FrostWraith = WRAITH_SCENE.instantiate() as FrostWraith
-		w.position = pos
+		w.position = wraith_spots[idx_w]
+		if idx_w == 1:
+			w.configure_archetype(FrostWraith.Archetype.RANGED_CASTER, 42, 30)
+		elif idx_w == 2:
+			w.configure_archetype(FrostWraith.Archetype.BLINK_ASSASSIN, 44, 32)
 		_ysort.add_child(w)
+		_gallery_wraiths.append(w)
+
+	if (
+		GameManager.get_flag("act1_done")
+		and not GameManager.progression.defeated_elites.has("hunt_01")
+	):
+		var vorag: FrostWraith = WRAITH_SCENE.instantiate() as FrostWraith
+		vorag.position = Vector2(626.0, 146.0)
+		vorag.configure_variant(null, 155, 16, 68.0, Color(1.0, 0.52, 0.62, 1.0))
+		vorag.configure_archetype(FrostWraith.Archetype.ELITE_CAPTAIN, 180, 75, "hunt_01")
+		_ysort.add_child(vorag)
 
 	var shard_spots: Array[Vector2] = [
 		Vector2(178.0, 386.0),
@@ -343,3 +388,17 @@ func _on_boss_defeated(_boss_name: String) -> void:
 		"Kravok-Veyr repelido! Retorne ao Sabio Aldric."
 	)
 	EventBus.objective_target_changed.emit(ALDRIC_POS, true)
+
+
+func _on_doran_interacted(_npc_id: String) -> void:
+	var done: bool = GameManager.get_flag("q02_done")
+	var alive: int = 0
+	for w: FrostWraith in _gallery_wraiths:
+		if is_instance_valid(w) and not w.health_component.is_dead:
+			alive += 1
+	if not done:
+		GameManager.progression.start_quest("q02")
+	var ready_turnin: bool = (not done) and (alive == 0)
+	EventBus.dialogue_requested.emit(DialogueActsEarly.act1_doran_quest(done, ready_turnin))
+	if ready_turnin:
+		GameManager.progression.complete_quest("q02", GameManager.story_flags)

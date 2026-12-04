@@ -3,6 +3,8 @@ extends Area2D
 
 const TEX: Texture2D = preload("res://src/assets/sprites/bm3_rune.png")
 
+@export var codex_id: String = "codex_01"
+
 var _player_near: bool = false
 var _time: float = 0.0
 
@@ -37,34 +39,23 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open_lore() -> void:
-	var lines: Array[Dictionary] = [
-		{
-			"speaker": "Registro de Sir Caldris",
-			"portrait": "caldris",
-			"text": (
-				"Nota #42: Os arquivos da Torre mentem. A Tecnologia de Nucleo "
-				+ "nao vem do solo — ela imita a Voz dos dragoes. Ate o reator "
-				+ "da Torre foi forjado com um chifre quebrado..."
-			),
-		},
-		{
-			"speaker": "Registro de Sir Caldris",
-			"portrait": "caldris",
-			"text": (
-				"No Incidente do Reator Norte, alguem sob uma mascara carmesim "
-				+ "partiu o nucleo de proposito. Se um mortal suportar o eco de "
-				+ "um Muro Runico, alcancara o Terceiro Despertar."
-			),
-		},
-		{
-			"speaker": "Kaelen",
-			"portrait": "kaelen",
-			"text": (
-				"O Reator Norte nao foi um acidente?! Preciso chegar ao Muro "
-				+ "Runico na mina — agora isso e pessoal."
-			),
-		},
-	]
+	var entry: Dictionary = CodexRegistry.get_lore_entry(codex_id)
+	var newly_found: bool = GameManager.progression.unlock_codex(
+		codex_id, GameManager.story_flags
+	)
+	var spk: String = str(entry.get("speaker", "Registro Antigo"))
+	var port: String = str(entry.get("portrait", "caldris"))
+	var lines: Array[Dictionary] = []
+	var raw_lines: Variant = entry.get("lines", [])
+	if raw_lines is Array:
+		for txt: Variant in (raw_lines as Array):
+			lines.append({"speaker": spk, "portrait": port, "text": str(txt)})
+	if newly_found:
+		EventBus.banner_requested.emit(
+			"CODICE DESCOBERTO (%d/24)" % GameManager.progression.unlocked_codex.size(),
+			str(entry.get("title", "")),
+			3.0
+		)
 	EventBus.dialogue_requested.emit(lines)
 
 

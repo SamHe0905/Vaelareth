@@ -2,7 +2,7 @@ extends Node
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_DIR: String = "user://saves"
-const SCHEMA_VERSION: int = 2
+const SCHEMA_VERSION: int = 3
 
 var _config: ConfigFile = ConfigFile.new()
 
@@ -129,16 +129,32 @@ func _migrate_schema(envelope: Dictionary) -> Dictionary:
 		if not data.has("unlocked_regions"):
 			data["unlocked_regions"] = ["geada_rubra"]
 		version = 2
+	if version < 3:
+		if not data.has("progression"):
+			data["progression"] = {}
+		version = 3
 	if data.has("score"):
 		data["score"] = int(data.get("score", 0))
 	if data.has("player_hp"):
 		data["player_hp"] = int(data.get("player_hp", 100))
 	if data.has("weapon_tier"):
-		data["weapon_tier"] = clampi(int(data.get("weapon_tier", 0)), 0, 3)
+		data["weapon_tier"] = clampi(int(data.get("weapon_tier", 0)), 0, 5)
 	if not (data.get("story_flags", {}) is Dictionary):
 		data["story_flags"] = {}
 	if not (data.get("unlocked_regions", []) is Array):
 		data["unlocked_regions"] = ["geada_rubra"]
+	if not data.has("progression") or not (data.get("progression", {}) is Dictionary):
+		data["progression"] = {}
+	else:
+		var prog: Dictionary = data["progression"] as Dictionary
+		if prog.has("level"):
+			prog["level"] = int(prog.get("level", 1))
+		if prog.has("xp"):
+			prog["xp"] = int(prog.get("xp", 0))
+		if prog.has("skill_points"):
+			prog["skill_points"] = int(prog.get("skill_points", 1))
+		if prog.has("max_trait_slots"):
+			prog["max_trait_slots"] = int(prog.get("max_trait_slots", 2))
 	envelope["schema_version"] = version
 	envelope["data"] = data
 	return envelope

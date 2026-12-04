@@ -105,9 +105,27 @@ func _spawn_region_content() -> void:
 	seal_prop.position = Vector2(616.0, 212.0)
 	_ysort.add_child(seal_prop)
 
+	_spawn_zone_doorway(
+		"cidadela_eclipse",
+		Vector2(656.0, 444.0),
+		"[E] Cidadela do Eclipse",
+		Color(0.96, 0.28, 0.54, 1.0)
+	)
+
 	# Patrol Ash Wardens along northern approach
-	for pos: Vector2 in [Vector2(330.0, 146.0), Vector2(438.0, 146.0), Vector2(562.0, 314.0)]:
-		_spawn_enemy(pos, WARDEN_TEX, 82, 18, 66.0)
+	var w_spots: Array[Vector2] = [
+		Vector2(330.0, 146.0), Vector2(438.0, 146.0), Vector2(562.0, 314.0)
+	]
+	for idx_l: int in range(w_spots.size()):
+		var arch: FrostWraith.Archetype = (
+			FrostWraith.Archetype.HEAVY_SLAMMER
+			if idx_l == 0
+			else FrostWraith.Archetype.RANGED_CASTER
+		)
+		_spawn_archetype_enemy(w_spots[idx_l], WARDEN_TEX, 88, 18, 68.0, arch)
+
+	_spawn_lore_tablet("codex_21", Vector2(142.0, 172.0))
+	_spawn_lore_tablet("codex_22", Vector2(624.0, 152.0))
 
 	_spawn_pickups_and_crates(
 		[Vector2(114.0, 376.0), Vector2(654.0, 376.0), Vector2(384.0, 108.0)],
@@ -184,6 +202,12 @@ func _open_vesper_dilemma() -> void:
 	if _ritual_in_progress:
 		return
 	if GameManager.get_flag("vesper_resolved"):
+		var was_q13: bool = GameManager.get_flag("q13_done")
+		if GameManager.vesper_fate == "saved" and not was_q13:
+			GameManager.progression.start_quest("q13")
+			EventBus.dialogue_finished.connect(_finish_q13, CONNECT_ONE_SHOT)
+			EventBus.dialogue_requested.emit(DialogueActsLate.act4_vesper_purge(false))
+			return
 		var post: Array[Dictionary] = [
 			{
 				"speaker": "Vesper",
@@ -232,6 +256,11 @@ func _open_vesper_dilemma() -> void:
 
 func _open_solvyrn_council() -> void:
 	if GameManager.get_flag("solvyrn_resolved"):
+		if not GameManager.get_flag("q15_done"):
+			GameManager.progression.start_quest("q15")
+			EventBus.dialogue_finished.connect(_finish_q15, CONNECT_ONE_SHOT)
+			EventBus.dialogue_requested.emit(DialogueActsLate.act4_three_banners_treaty(false))
+			return
 		var msg: String = (
 			"Voce escolheu poupar Solvyrn. As asas do anciao nos aguardam na Fenda."
 			if GameManager.solvyrn_fate == "spared"
@@ -366,11 +395,20 @@ func _finish_vesper_rescue() -> void:
 	_check_act5_unlock()
 
 
+func _finish_q13() -> void:
+	GameManager.progression.complete_quest("q13", GameManager.story_flags)
+
+
+func _finish_q15() -> void:
+	GameManager.progression.complete_quest("q15", GameManager.story_flags)
+
+
 func _check_act5_unlock() -> void:
 	if GameManager.get_flag("vesper_resolved") and GameManager.get_flag("solvyrn_resolved"):
+		GameManager.unlock_region("cidadela_eclipse")
 		GameManager.unlock_region("fenda_vestigio")
 		EventBus.banner_requested.emit(
-			"ATO V ABERTO: FENDA DO VESTIGIO!",
+			"ATO V ABERTO: CIDADELA E FENDA DO VESTIGIO!",
 			"Forje sua lamina final e marche para o confronto definitivo!",
 			4.2
 		)

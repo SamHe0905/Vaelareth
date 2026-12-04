@@ -163,7 +163,8 @@ func _refresh_pins() -> void:
 			btn.text = "V"
 			btn.modulate = Color(0.42, 0.96, 0.65, 1.0)
 		elif unlocked:
-			btn.text = str(reg.get("act", 1))
+			var is_side: bool = bool(reg.get("is_side", false))
+			btn.text = ("+%d" if is_side else "%d") % int(reg.get("act", 1))
 			btn.modulate = reg.get("color", Color(0.45, 0.92, 1.0, 1.0)) as Color
 		else:
 			btn.text = "?"
@@ -184,12 +185,18 @@ func _update_selected_info(region_id: String) -> void:
 	var unlocked: bool = GameManager.is_region_unlocked(region_id)
 	var done_flag: String = str(reg.get("done_flag", ""))
 	var done: bool = not done_flag.is_empty() and GameManager.get_flag(done_flag)
+	var pending: Array[Dictionary] = QuestRegistry.get_region_pending_quests(
+		region_id, GameManager.progression.quest_states, GameManager.story_flags
+	)
+	var q_note: String = (
+		" | %d MISSAO SECUNDARIA" % pending.size() if not pending.is_empty() else ""
+	)
 	if is_here:
-		_status_lbl.text = "LOCALIZACAO ATUAL"
+		_status_lbl.text = "LOCALIZACAO ATUAL" + q_note
 	elif done:
-		_status_lbl.text = "CONCLUIDA — PORTAL ATIVO"
+		_status_lbl.text = "CONCLUIDA — PORTAL ATIVO" + q_note
 	elif unlocked:
-		_status_lbl.text = "DESBLOQUEADA — PRONTA PARA WARP"
+		_status_lbl.text = "DESBLOQUEADA — PRONTA PARA WARP" + q_note
 	else:
 		_status_lbl.text = "SELADA — AVANCE NA CAMPANHA"
 	_travel_btn.disabled = (not unlocked) or is_here

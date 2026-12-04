@@ -263,6 +263,7 @@ func _on_died() -> void:
 	EventBus.camera_shake_requested.emit(6.5, 0.5)
 	EventBus.hit_burst_requested.emit(global_position, aura_color, 28)
 	EventBus.score_changed.emit(GameManager.score + score_reward)
+	GameManager.progression.add_xp(maxi(140, score_reward), GameManager.story_flags)
 	EventBus.boss_defeated.emit(display_name)
 	boss_finished.emit(boss_id)
 	var tw: Tween = create_tween()

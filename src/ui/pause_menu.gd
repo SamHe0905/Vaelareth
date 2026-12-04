@@ -11,6 +11,7 @@ var _backdrop: ColorRect
 var _panel: PanelContainer
 var _options_panel: OptionsPanel
 var _resume_btn: Button
+var _journal_btn: Button
 var _map_btn: Button
 var _save_btn: Button
 var _options_btn: Button
@@ -38,10 +39,10 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.focus_mode = Control.FOCUS_NONE
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -112.0
-	_panel.offset_right = 112.0
-	_panel.offset_top = -82.0
-	_panel.offset_bottom = 82.0
+	_panel.offset_left = -116.0
+	_panel.offset_right = 116.0
+	_panel.offset_top = -98.0
+	_panel.offset_bottom = 98.0
 	_panel.add_theme_stylebox_override(
 		&"panel", UiStyleHelper.make_panel_style(UiStyleHelper.COL_GOLD)
 	)
@@ -58,11 +59,13 @@ func _build_ui() -> void:
 	vbox.add_child(title)
 
 	_resume_btn = _make_btn("Retomar", _on_resume)
+	_journal_btn = _make_btn("Grimorio & Diario [TAB]", _on_journal)
 	_map_btn = _make_btn("Mapa Continental", _on_world_map)
 	_save_btn = _make_btn("Salvar no Slot 0", _on_save)
 	_options_btn = _make_btn("Opcoes", _on_options)
 	_menu_btn = _make_btn("Menu Principal", _on_main_menu)
 	vbox.add_child(_resume_btn)
+	vbox.add_child(_journal_btn)
 	vbox.add_child(_map_btn)
 	vbox.add_child(_save_btn)
 	vbox.add_child(_options_btn)
@@ -77,14 +80,16 @@ func _build_ui() -> void:
 	_options_panel.dismissed.connect(_on_options_dismissed)
 	add_child(_options_panel)
 
-	var controls: Array[Control] = [_resume_btn, _map_btn, _save_btn, _options_btn, _menu_btn]
+	var controls: Array[Control] = [
+		_resume_btn, _journal_btn, _map_btn, _save_btn, _options_btn, _menu_btn
+	]
 	_focus_guard.bind_vertical_cycle(controls)
 
 
 func _make_btn(label: String, cb: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = label
-	UiStyleHelper.style_button(b, 9)
+	UiStyleHelper.style_button(b, 8)
 	b.pressed.connect(cb)
 	b.focus_entered.connect(_play_move)
 	return b
@@ -100,6 +105,12 @@ func _on_game_state_changed(new_state: int) -> void:
 			not GameManager.get_flag("act1_done") and GameManager.unlocked_regions.size() <= 1
 		)
 		_focus_guard.focus_first_deferred()
+
+
+func _on_journal() -> void:
+	EventBus.ui_sfx_requested.emit(SFX_CONFIRM)
+	GameManager.set_state(GameManager.GameState.PLAYING)
+	EventBus.journal_requested.emit(0)
 
 
 func _on_world_map() -> void:

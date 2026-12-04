@@ -3,6 +3,7 @@ extends CampaignLevelBase
 const MAP_TEX: Texture2D = preload("res://src/assets/sprites/selva_lamento_map.png")
 const BGM_SELVA: AudioStream = preload("res://src/assets/music/bgm_selva.ogg")
 const LYRA_TEX: Texture2D = preload("res://src/assets/sprites/lyra_sprite.png")
+const ELARA_TEX: Texture2D = preload("res://src/assets/sprites/elara_sprite.png")
 const SHRINE_TEX: Texture2D = preload("res://src/assets/sprites/syllable_shrine_sprite.png")
 const ENEMY_TEX: Texture2D = preload("res://src/assets/sprites/spore_wraith_sprite.png")
 const SFX_WORD: AudioStream = preload("res://src/assets/sfx/sfx_word_wall.wav")
@@ -54,11 +55,21 @@ func _spawn_region_content() -> void:
 		"lyra", Vector2(238.0, 392.0), LYRA_TEX, "[E] Chanceler Lyra", _on_npc_interacted
 	)
 	_spawn_story_npc(
+		"elara_selva", Vector2(534.0, 392.0), ELARA_TEX, "[E] Elara (Contrabando)",
+		_on_npc_interacted, true
+	)
+	_spawn_story_npc(
 		"reliquia",
 		Vector2(384.0, 108.0),
 		SHRINE_TEX,
 		"[E] Inspecionar Santuario",
 		_on_npc_interacted
+	)
+	_spawn_zone_doorway(
+		"gruta_biolum",
+		Vector2(666.0, 442.0),
+		"[E] Gruta Bioluminescente",
+		Color(0.30, 0.98, 0.78, 1.0)
 	)
 
 	var enemy_spots: Array[Vector2] = [
@@ -67,9 +78,31 @@ func _spawn_region_content() -> void:
 		Vector2(498.0, 160.0),
 		Vector2(384.0, 152.0),
 	]
-	for pos: Vector2 in enemy_spots:
-		var e: FrostWraith = _spawn_enemy(pos, ENEMY_TEX, 52, 13, 62.0)
+	for idx_s: int in range(enemy_spots.size()):
+		var arch: FrostWraith.Archetype = (
+			FrostWraith.Archetype.RANGED_CASTER
+			if idx_s % 2 == 0
+			else FrostWraith.Archetype.BLINK_ASSASSIN
+		)
+		var e: FrostWraith = _spawn_archetype_enemy(
+			enemy_spots[idx_s], ENEMY_TEX, 56, 13, 62.0, arch
+		)
 		_guardians.append(e)
+
+	if not GameManager.progression.defeated_elites.has("hunt_03"):
+		_spawn_archetype_enemy(
+			Vector2(572.0, 146.0),
+			ENEMY_TEX,
+			165,
+			16,
+			64.0,
+			FrostWraith.Archetype.ELITE_CAPTAIN,
+			"hunt_03",
+			Color(0.32, 1.0, 0.72, 1.0)
+		)
+
+	_spawn_lore_tablet("codex_07", Vector2(142.0, 392.0))
+	_spawn_lore_tablet("codex_08", Vector2(216.0, 118.0))
 
 	_spawn_pickups_and_crates(
 		[
@@ -146,13 +179,17 @@ func _on_npc_interacted(npc_id: String) -> void:
 				"speaker": "Chanceler Lyra de Solaria",
 				"portrait": "lyra",
 				"text": (
-					"Examine o santuario ao norte. Quando estiver pronto para "
-					+ "escolher um aliado digno do Terceiro Despertar, espere-me "
-					+ "no cais de Porto Brasa."
+					"Examine o santuario ao norte — e fale com Elara a leste sobre "
+					+ "o carregamento clandestino que encontramos."
 				),
 			},
 		]
 		EventBus.dialogue_requested.emit(lines)
+	elif npc_id == "elara_selva":
+		var was_q05: bool = GameManager.get_flag("q05_done")
+		if not was_q05:
+			GameManager.progression.start_quest("q05")
+		EventBus.dialogue_requested.emit(DialogueActsEarly.act2_solaria_conspiracy(was_q05))
 	elif npc_id == "reliquia":
 		if _count_alive_guardians() > 0 and not GameManager.get_flag("selva_done"):
 			var blocked: Array[Dictionary] = [
@@ -193,6 +230,8 @@ func _on_npc_interacted(npc_id: String) -> void:
 
 func _complete_selva() -> void:
 	GameManager.set_flag("selva_done", true)
+	GameManager.progression.complete_quest("q05", GameManager.story_flags)
+	GameManager.progression.add_affinity("lyra", 15)
 	EventBus.sfx_requested.emit(SFX_WORD, 0.0)
 	EventBus.score_changed.emit(GameManager.score + 100)
 	EventBus.banner_requested.emit(

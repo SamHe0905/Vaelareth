@@ -9,6 +9,7 @@ const VESPER_TEX: Texture2D = preload("res://src/assets/sprites/vesper_sprite.pn
 const LYRA_TEX: Texture2D = preload("res://src/assets/sprites/lyra_sprite.png")
 const VAREK_TEX: Texture2D = preload("res://src/assets/sprites/varek_sprite.png")
 const ALDRIC_TEX: Texture2D = preload("res://src/assets/sprites/aldric_sprite.png")
+const CALDRIS_TEX: Texture2D = preload("res://src/assets/sprites/caldris_sprite.png")
 const GOLEM_TEX: Texture2D = preload("res://src/assets/sprites/golem_boss.png")
 const VAELOR_TEX: Texture2D = preload("res://src/assets/sprites/vaelor_sprite.png")
 const PORTAL_TEX: Texture2D = preload("res://src/assets/sprites/warp_portal_sprite.png")
@@ -88,6 +89,15 @@ func _spawn_region_content() -> void:
 			_on_npc_interacted,
 			true
 		)
+	if GameManager.get_flag("raizes_done"):
+		_spawn_story_npc(
+			"caldris_ally",
+			Vector2(142.0, 444.0),
+			CALDRIS_TEX,
+			"[E] Sir Caldris (Aliado)",
+			_on_npc_interacted
+		)
+	_spawn_lore_tablet("codex_24", Vector2(214.0, 396.0))
 
 	# Boss 1 trigger: Golem Arcano da Furia
 	if not GameManager.get_flag("golem_defeated"):
@@ -165,19 +175,20 @@ func _refresh_objective() -> void:
 
 
 func _on_npc_interacted(npc_id: String) -> void:
-	if npc_id == "allies" or npc_id == "kora_ally" or npc_id == "faction_ally":
-		var fac_info: Dictionary = CampaignRegistry.get_faction_info(GameManager.faction_id)
-		var rally: Array[Dictionary] = [
-			{
-				"speaker": "Elara",
-				"portrait": "elara",
-				"text": (
-					"A Fenda esta rasgando o ceu... Eu e Kora manteremos a retaguarda "
-					+ "com %s. Quando voce chegar ao Altar, estaremos la para ancorar "
-					+ "Lorian!" % str(fac_info.get("name", "a Torre"))
-				),
-			},
-		]
+	if (
+		npc_id == "allies"
+		or npc_id == "kora_ally"
+		or npc_id == "faction_ally"
+		or npc_id == "caldris_ally"
+	):
+		if not GameManager.get_flag("q17_done"):
+			GameManager.progression.start_quest("q17")
+			EventBus.dialogue_finished.connect(_finish_q17, CONNECT_ONE_SHOT)
+		var rally: Array[Dictionary] = DialogueActsLate.act5_final_camp_vigil(
+			GameManager.vesper_fate == "saved",
+			GameManager.get_flag("raizes_done"),
+			GameManager.get_flag("q07_done")
+		)
 		EventBus.dialogue_requested.emit(rally)
 	elif npc_id == "vesper_ally":
 		var v_msg: Array[Dictionary] = [
@@ -324,12 +335,13 @@ func _spawn_vaelor_boss() -> void:
 	var boss: CampaignBoss = BOSS_SCENE.instantiate() as CampaignBoss
 	boss.boss_id = "vaelor_final"
 	boss.display_name = "Vaelor, o Mascara-Carmesim"
-	boss.max_hp_value = 300 if sabotaged else 370
+	boss.max_hp_value = 340 if sabotaged else 420
 	boss.damage_reduction = 0.0 if sabotaged else 0.26
 	boss.attack_damage = 19
 	boss.move_speed = 92.0
-	boss.total_phases = 2
+	boss.total_phases = 3
 	boss.phase2_title = "VAELOR: ECLIPSE DE SANGUE!"
+	boss.phase3_title = "VAELOR: CINZAS DO REATOR NORTE!"
 	boss.boss_texture = VAELOR_TEX
 	boss.bolt_tint = Color(1.0, 0.22, 0.40, 1.0)
 	boss.aura_color = Color(0.95, 0.18, 0.36, 1.0)
@@ -364,6 +376,10 @@ func _on_vaelor_defeated(_id: String) -> void:
 	EventBus.dialogue_requested.emit(end_lines)
 	_spawn_altar_portal()
 	_refresh_objective()
+
+
+func _finish_q17() -> void:
+	GameManager.progression.complete_quest("q17", GameManager.story_flags)
 
 
 func _spawn_altar_portal() -> void:

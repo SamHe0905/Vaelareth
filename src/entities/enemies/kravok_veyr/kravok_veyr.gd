@@ -203,6 +203,7 @@ func _on_died() -> void:
 	EventBus.camera_shake_requested.emit(6.5, 0.5)
 	EventBus.hit_burst_requested.emit(global_position, Color(0.65, 0.95, 1.0, 1.0), 24)
 	EventBus.score_changed.emit(GameManager.score + 150)
+	GameManager.progression.add_xp(180, GameManager.story_flags)
 	EventBus.boss_defeated.emit(STATS_RES.display_name)
 	var tw: Tween = create_tween()
 	tw.tween_property(self, "position:y", position.y - 160.0, 1.4)

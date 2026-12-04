@@ -72,6 +72,13 @@ func physics_update(delta: float) -> void:
 		if p.dash_cooldown <= 0.0:
 			transition_requested.emit(&"Dash")
 			return
+	if _elapsed > _hitbox_end:
+		if Input.is_action_just_pressed(&"skill_1") and p.skill_caster.try_cast_slot(p, 0):
+			transition_requested.emit(&"Idle")
+			return
+		if Input.is_action_just_pressed(&"skill_2") and p.skill_caster.try_cast_slot(p, 1):
+			transition_requested.emit(&"Idle")
+			return
 
 	if _elapsed >= _duration:
 		if _queued_next:

@@ -1,6 +1,8 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 33
+const EXPECTED_CHECKS: int = 47
+const PLAYER_TEST_PATH: String = "res://src/entities/player/player.tscn"
+const HUD_TEST_PATH: String = "res://src/ui/hud.tscn"
 
 var _passed: int = 0
 var _failed: int = 0
@@ -20,6 +22,9 @@ func _ready() -> void:
 	_test_act4_scenes_and_syllables()
 	_test_act5_and_branching_epilogues()
 	_test_visual_polish_and_animation()
+	_test_rpg_expansion_systems()
+	_test_expanded_scenes_and_journal()
+	_test_side_dungeons_and_puzzles()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -44,7 +49,7 @@ func _test_save_manager_roundtrip_and_types() -> void:
 	_expect(SaveManager.save_slot(99, payload, test_dir), "save_slot gravacao atomica")
 	var loaded: Dictionary = SaveManager.load_slot(99, test_dir)
 	var data: Dictionary = loaded.get("data", {}) as Dictionary
-	_expect(int(loaded.get("schema_version", -1)) == 2, "schema_version == 2")
+	_expect(int(loaded.get("schema_version", -1)) == 3, "schema_version == 3")
 	_expect(int(data.get("player_hp", 0)) == 85, "player_hp convertido para int")
 	_expect(int(data.get("score", 0)) == 420, "score convertido para int")
 
@@ -248,7 +253,7 @@ func _test_campaign_systems() -> void:
 		fa_i.free()
 	_expect(ok_nodes, "WorldMapOverlay, WarpPortal e ForgeAnvil instanciam limpos")
 
-	var hud_p: PackedScene = load("res://src/ui/hud.tscn") as PackedScene
+	var hud_p: PackedScene = load(HUD_TEST_PATH) as PackedScene
 	var hud_i: Node = hud_p.instantiate() if hud_p != null else null
 	var picked: Array[String] = [""]
 	var cb: Callable = func(cid: String) -> void: picked[0] = cid
@@ -406,7 +411,7 @@ func _test_act5_and_branching_epilogues() -> void:
 	var diff_ves: bool = str(branch_a[2].get("text", "")) != str(branch_b[2].get("text", ""))
 	var diff_sol: bool = str(branch_a[3].get("text", "")) != str(branch_b[3].get("text", ""))
 	_expect(
-		branch_a.size() == 6 and diff_fac and diff_ves and diff_sol,
+		branch_a.size() == 8 and diff_fac and diff_ves and diff_sol,
 		"Epilogos ramificam dinamicamente nos 3 eixos decisorios (Faccao/Vesper/Solvyrn)"
 	)
 
@@ -416,8 +421,8 @@ func _test_act5_and_branching_epilogues() -> void:
 		if not ResourceLoader.exists(sc):
 			all_reg_scenes_exist = false
 	_expect(
-		all_reg_scenes_exist and CampaignRegistry.REGIONS.size() == 11,
-		"Todas as 11 cenas de regiao da campanha completa existem no CampaignRegistry"
+		all_reg_scenes_exist and CampaignRegistry.REGIONS.size() == 19,
+		"Todas as 19 cenas de regiao (12 principais + 7 secundarias) existem no CampaignRegistry"
 	)
 
 
@@ -440,7 +445,7 @@ func _test_visual_polish_and_animation() -> void:
 			sheets_ok = false
 	_expect(sheets_ok, "Spritesheets animados 4-direcoes (Kaelen/inimigos) e VFX carregam")
 
-	var p_pk: PackedScene = load("res://src/entities/player/player.tscn") as PackedScene
+	var p_pk: PackedScene = load(PLAYER_TEST_PATH) as PackedScene
 	GameManager.selected_style_id = "guerreiro_midreth"
 	var p: Player = p_pk.instantiate() as Player
 	var anim_ok: bool = false
@@ -463,6 +468,298 @@ func _test_visual_polish_and_animation() -> void:
 		p.free()
 	GameManager.selected_style_id = "espadachim_arcano"
 	_expect(anim_ok, "Player usa pivot nos pes com GroundShadow e Guerreiro sem moonwalk")
+
+
+func _test_rpg_expansion_systems() -> void:
+	GameManager.reset_run("espadachim_arcano", ["cicatriz_reator", "passo_vento"])
+	GameManager.progression.add_xp(400, GameManager.story_flags)
+	var unlocked_ok: bool = GameManager.progression.unlock_skill(
+		"fluxo_runico", GameManager.story_flags
+	)
+	var unlocked_act: bool = GameManager.progression.unlock_skill(
+		"quebra_bigorna", GameManager.story_flags
+	)
+	var eq_ok: bool = GameManager.progression.equip_active_skill("quebra_bigorna", 1)
+	_expect(
+		SkillRegistry.get_all_skills().size() == 18
+		and GameManager.progression.level >= 2
+		and unlocked_ok
+		and unlocked_act
+		and eq_ok,
+		"SkillRegistry (18 skills) e PlayerProgression (nivel, SP, slots ativos)"
+	)
+
+	var mods: Dictionary = GameManager.progression.get_combat_modifiers()
+	_expect(
+		TraitRegistry.get_all_traits().size() == 12
+		and float(mods.get("speed_pct", 0.0)) > 0.1
+		and float(mods.get("max_hp_pct", 0.0)) < -0.15
+		and float(mods.get("boss_dmg_pct", 0.0)) > 0.15,
+		"TraitRegistry (12 tracos) calcula bonus e trade-offs combinados"
+	)
+
+	var p_pk: PackedScene = load(PLAYER_TEST_PATH) as PackedScene
+	var p: Player = p_pk.instantiate() as Player
+	var cast_ok: bool = false
+	if p != null:
+		add_child(p)
+		p.force_energy = 80.0
+		var fired: bool = p.skill_caster.try_cast_slot(p, 0)
+		cast_ok = fired and p.force_energy < 80.0 and p.get_skill_cd(0) > 0.0
+		remove_child(p)
+		p.free()
+	_expect(cast_ok, "PlayerSkillCaster executa skill ativa, consome Forca e inicia recarga")
+
+	GameManager.set_flag("solvyrn_met", true)
+	GameManager.set_flag("canion_done", true)
+	GameManager.weapon_tier = 3
+	GameManager.score = 2500
+	var up5: Dictionary = GameManager.try_upgrade_weapon()
+	var up6: Dictionary = GameManager.try_upgrade_weapon()
+	_expect(
+		bool(up5.get("ok", false))
+		and bool(up6.get("ok", false))
+		and GameManager.weapon_tier == 5,
+		"Forja expandida para 6 graus (Vaelith Astral -> Lamina da Mortalidade)"
+	)
+
+	GameManager.progression.start_quest("q01")
+	var q_res: Dictionary = GameManager.progression.complete_quest("q01", GameManager.story_flags)
+	var cod_ok: bool = GameManager.progression.unlock_codex("codex_01", GameManager.story_flags)
+	GameManager.progression.add_affinity("lorian", 15)
+	_expect(
+		QuestRegistry.MAIN_CHAPTERS.size() == 18
+		and QuestRegistry.SIDE_QUESTS.size() == 18
+		and QuestRegistry.ELITE_HUNTS.size() == 9
+		and CodexRegistry.CHARACTERS.size() == 12
+		and CodexRegistry.LORE_ENTRIES.size() == 24
+		and bool(q_res.get("ok", false))
+		and cod_ok,
+		"QuestRegistry (18 caps/18 quests/9 cacadas) e CodexRegistry (12 elenco/24 lore)"
+	)
+
+	var test_dir: String = "user://test_saves_tmp"
+	var snap: Dictionary = GameManager.build_save_payload(95, Vector2(120.0, 220.0))
+	SaveManager.save_slot(97, snap, test_dir)
+	var prev_lv: int = GameManager.progression.level
+	var prev_aff: int = GameManager.progression.get_affinity("lorian")
+	GameManager.reset_run("espadachim_arcano")
+	var loaded3: Dictionary = SaveManager.load_slot(97, test_dir)
+	GameManager.apply_save_payload(loaded3.get("data", {}) as Dictionary)
+	_expect(
+		GameManager.progression.level == prev_lv
+		and GameManager.progression.get_affinity("lorian") == prev_aff
+		and GameManager.progression.unlocked_codex.has("codex_01")
+		and GameManager.progression.has_skill("fluxo_runico"),
+		"SaveManager v3 roundtrip completo de PlayerProgression (nivel, skills, codice, vinculo)"
+	)
+
+	var hud_p: PackedScene = load(HUD_TEST_PATH) as PackedScene
+	var hud_i: Node = hud_p.instantiate() if hud_p != null else null
+	var aff_before: int = GameManager.progression.get_affinity("elara")
+	if hud_i != null:
+		add_child(hud_i)
+		var dlg: Array[Dictionary] = [
+			{
+				"speaker": "Elara",
+				"portrait": "elara",
+				"text": "Teste de traco",
+				"choices": [
+					{
+						"id": "tr_ok",
+						"label": "Opcao do Traco",
+						"req_trait": "cicatriz_reator",
+						"affinity": {"char": "elara", "val": 10},
+					},
+				],
+			},
+		]
+		EventBus.dialogue_requested.emit(dlg)
+		hud_i.call("_on_choice_picked", "tr_ok")
+		remove_child(hud_i)
+		hud_i.free()
+	_expect(
+		GameManager.progression.get_affinity("elara") > aff_before,
+		"HUD escolhas com req_trait aplicam afinidade e efeitos narrativos"
+	)
+	GameManager.reset_run("espadachim_arcano")
+
+
+func _test_expanded_scenes_and_journal() -> void:
+	var j_pk: PackedScene = load("res://src/ui/journal_overlay.tscn") as PackedScene
+	var j_inst: JournalOverlay = j_pk.instantiate() as JournalOverlay
+	var j_ok: bool = false
+	if j_inst != null:
+		add_child(j_inst)
+		j_inst.open_journal(0)
+		j_inst.call("_select_tab", 1)
+		j_inst.call("_select_tab", 2)
+		j_inst.call("_select_tab", 3)
+		j_inst.close_journal()
+		j_ok = true
+		remove_child(j_inst)
+		j_inst.free()
+	_expect(j_ok, "JournalOverlay (4 abas) abre, alterna abas e fecha sem vazamentos")
+
+	var pro_pk: PackedScene = load("res://src/world/prologue/vigilia_norte_level.tscn") as PackedScene
+	var pro_inst: Node = pro_pk.instantiate() if pro_pk != null else null
+	var pro_ok: bool = false
+	if pro_inst != null:
+		add_child(pro_inst)
+		pro_ok = (
+			not get_tree().get_nodes_in_group(&"player").is_empty()
+			and pro_inst.get_node_or_null("PixelCamera") != null
+		)
+		remove_child(pro_inst)
+		pro_inst.free()
+	AudioManager.stop_all()
+	_expect(pro_ok, "Prologo (VigiliaNorteLevel) instancia com Player e PixelCamera")
+
+	var sub_paths: Array[String] = [
+		"res://src/world/act2/subsolo_bastiao_level.tscn",
+		"res://src/world/act4/raizes_submersas_level.tscn",
+		"res://src/world/act5/cidadela_eclipse_level.tscn",
+	]
+	var sub_ok: bool = true
+	for sp: String in sub_paths:
+		var pk: PackedScene = load(sp) as PackedScene
+		var inst: Node = pk.instantiate() if pk != null else null
+		if inst == null:
+			sub_ok = false
+			continue
+		add_child(inst)
+		if inst.get_node_or_null("PixelCamera") == null:
+			sub_ok = false
+		remove_child(inst)
+		inst.free()
+	AudioManager.stop_all()
+	_expect(sub_ok, "Todas 3 novas sub-regioes (Subsolo, Raizes, Cidadela) instanciam limpas")
+
+
+func _test_side_dungeons_and_puzzles() -> void:
+	var side_paths: Array[String] = [
+		"res://src/world/side/cripta_glacial_level.tscn",
+		"res://src/world/side/catacumbas_areia_level.tscn",
+		"res://src/world/side/gruta_biolum_level.tscn",
+		"res://src/world/side/fornalha_oculta_level.tscn",
+	]
+	var side_ok: bool = true
+	for sp: String in side_paths:
+		var pk: PackedScene = load(sp) as PackedScene
+		var inst: Node = pk.instantiate() if pk != null else null
+		if inst == null:
+			side_ok = false
+			continue
+		add_child(inst)
+		if inst.get_node_or_null("PixelCamera") == null:
+			side_ok = false
+		remove_child(inst)
+		inst.free()
+	AudioManager.stop_all()
+	_expect(side_ok, "Todas 4 novas areas secundarias com puzzles instanciam limpas")
+
+	GameManager.reset_run("espadachim_arcano")
+	var gate_pk: PackedScene = load("res://src/world/puzzles/rune_barrier_gate.tscn") as PackedScene
+	var pil_pk: PackedScene = load("res://src/world/puzzles/rune_order_pillar.tscn") as PackedScene
+	var rel_pk: PackedScene = load("res://src/world/puzzles/timed_relay_crystal.tscn") as PackedScene
+	var pl_pk: PackedScene = load("res://src/world/puzzles/floor_pressure_plate.tscn") as PackedScene
+	var blk_pk: PackedScene = load("res://src/world/puzzles/push_rune_block.tscn") as PackedScene
+
+	var g1: RuneBarrierGate = gate_pk.instantiate() as RuneBarrierGate
+	add_child(g1)
+	g1.setup_gate(120.0, Color.CYAN, 3)
+	var pils: Array[RuneOrderPillar] = []
+	for idx: int in range(3):
+		var pil: RuneOrderPillar = pil_pk.instantiate() as RuneOrderPillar
+		pil.step_index = idx
+		add_child(pil)
+		pils.append(pil)
+	var c1: PuzzleController = PuzzleController.new()
+	add_child(c1)
+	c1.setup_sequence("test_seq", "test_seq_flag", g1, pils)
+	pils[1].trigger()
+	var rejected_wrong: bool = not c1.is_solved and not g1.is_open
+	pils[0].trigger()
+	pils[1].trigger()
+	pils[2].trigger()
+	var seq_ok: bool = (
+		rejected_wrong and c1.is_solved and g1.is_open and GameManager.get_flag("test_seq_flag")
+	)
+	for pil: RuneOrderPillar in pils:
+		remove_child(pil)
+		pil.free()
+	remove_child(c1)
+	c1.free()
+	remove_child(g1)
+	g1.free()
+	_expect(seq_ok, "PuzzleController SEQUENCE valida ordem, abre barreira e persiste flag")
+
+	var g2: RuneBarrierGate = gate_pk.instantiate() as RuneBarrierGate
+	add_child(g2)
+	g2.setup_gate(120.0, Color.GREEN, 2)
+	var rels: Array[TimedRelayCrystal] = []
+	for r_i: int in range(2):
+		var rel: TimedRelayCrystal = rel_pk.instantiate() as TimedRelayCrystal
+		rel.relay_id = r_i
+		add_child(rel)
+		rels.append(rel)
+	var c2: PuzzleController = PuzzleController.new()
+	add_child(c2)
+	c2.setup_timed_relays("test_rel", "test_rel_flag", g2, rels)
+	rels[0].charge()
+	rels[1].charge()
+	var rel_ok: bool = c2.is_solved and g2.is_open and GameManager.get_flag("test_rel_flag")
+	for rel: TimedRelayCrystal in rels:
+		remove_child(rel)
+		rel.free()
+	remove_child(c2)
+	c2.free()
+	remove_child(g2)
+	g2.free()
+	_expect(rel_ok, "PuzzleController TIMED_RELAYS trava cristais e abre barreira")
+
+	var g3: RuneBarrierGate = gate_pk.instantiate() as RuneBarrierGate
+	add_child(g3)
+	g3.setup_gate(120.0, Color.GOLD, 2)
+	var pls: Array[FloorPressurePlate] = []
+	var blks: Array[PushRuneBlock] = []
+	for p_i: int in range(2):
+		var pl: FloorPressurePlate = pl_pk.instantiate() as FloorPressurePlate
+		pl.plate_id = p_i
+		add_child(pl)
+		pls.append(pl)
+		var blk: PushRuneBlock = blk_pk.instantiate() as PushRuneBlock
+		add_child(blk)
+		blks.append(blk)
+	var c3: PuzzleController = PuzzleController.new()
+	add_child(c3)
+	c3.setup_pressure_plates("test_pl", "test_pl_flag", g3, pls, blks)
+	pls[0].set_pressed_state(true, false)
+	pls[1].set_pressed_state(true, false)
+	var pl_ok: bool = c3.is_solved and g3.is_open and GameManager.get_flag("test_pl_flag")
+	var g4: RuneBarrierGate = gate_pk.instantiate() as RuneBarrierGate
+	add_child(g4)
+	g4.setup_gate(120.0, Color.GOLD, 2)
+	var c4: PuzzleController = PuzzleController.new()
+	add_child(c4)
+	c4.setup_pressure_plates("test_pl_restore", "test_pl_flag", g4, pls, blks)
+	var restore_ok: bool = c4.is_solved and g4.is_open
+	for pl: FloorPressurePlate in pls:
+		remove_child(pl)
+		pl.free()
+	for blk: PushRuneBlock in blks:
+		remove_child(blk)
+		blk.free()
+	remove_child(c3)
+	c3.free()
+	remove_child(c4)
+	c4.free()
+	remove_child(g3)
+	g3.free()
+	remove_child(g4)
+	g4.free()
+	GameManager.reset_run("espadachim_arcano")
+	_expect(pl_ok and restore_ok, "PuzzleController PRESSURE_PLATES resolve e restaura via save")
 
 
 func _inc_counter(arr: Array[int]) -> void:
