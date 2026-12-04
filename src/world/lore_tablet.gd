@@ -42,24 +42,26 @@ func _open_lore() -> void:
 			"speaker": "Registro de Sir Caldris",
 			"portrait": "caldris",
 			"text": (
-				"Nota de Campo #42: Os circuitos da Concordia de Ferro jamais "
-				+ "foram mera engenharia mineral — eles imitam a Voz dos dragoes."
+				"Nota #42: Os arquivos da Torre mentem. A Tecnologia de Nucleo "
+				+ "nao vem do solo — ela imita a Voz dos dragoes. Ate o reator "
+				+ "da Torre foi forjado com um chifre quebrado..."
 			),
 		},
 		{
 			"speaker": "Registro de Sir Caldris",
 			"portrait": "caldris",
 			"text": (
-				"Se um mortal suportar o eco de um Muro Runico sobre seu Nucleo, "
-				+ "atingira uma frequencia alem da 5a Forca: o Terceiro Despertar."
+				"No Incidente do Reator Norte, alguem sob uma mascara carmesim "
+				+ "partiu o nucleo de proposito. Se um mortal suportar o eco de "
+				+ "um Muro Runico, alcancara o Terceiro Despertar."
 			),
 		},
 		{
 			"speaker": "Kaelen",
 			"portrait": "kaelen",
 			"text": (
-				"Entao era isto que Sir Caldris pesquisava antes de desaparecer... "
-				+ "e o Muro esta logo adiante nesta mina."
+				"O Reator Norte nao foi um acidente?! Preciso chegar ao Muro "
+				+ "Runico na mina — agora isso e pessoal."
 			),
 		},
 	]

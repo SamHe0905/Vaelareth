@@ -295,16 +295,16 @@ func _on_word_wall_awakened() -> void:
 			"speaker": "Kaelen",
 			"portrait": "kaelen",
 			"text": (
-				"As runas queimam no meu antebraco... meu Nucleo de Forca "
-				+ "esta vibrando alem do limite!"
+				"Argh! As runas queimam no meu braco... um lampejo! Uma mascara "
+				+ "carmesim no meio das chamas do Reator Norte — eu lembro agora!"
 			),
 		},
 		{
 			"speaker": "Kravok-Veyr",
 			"portrait": "kravok",
 			"text": (
-				"DOVAH-KHOR! Mortal ousado... o selo glacial se partiu e a Voz "
-				+ "retorna a Vaelareth!"
+				"DOVAH-KHOR! O eco do Chifre Partido acorda num mortal... "
+				+ "o selo glacial se rompeu e a Voz retorna a Vaelareth!"
 			),
 		},
 	]

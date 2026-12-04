@@ -46,24 +46,26 @@ func _trigger_dialogue() -> void:
 				"speaker": "Sabio Aldric",
 				"portrait": "aldric",
 				"text": (
-					"Voce repeliu Kravok-Veyr com o eco da Palavra Runica! "
-					+ "Ha quase mil anos a Torre nao via essa ressonancia."
+					"Voce repeliu Kravok-Veyr com o eco da Palavra Runica... "
+					+ "(O Olho Core dourado de Aldric pulsa em safira intensa.)"
 				),
 			},
 			{
 				"speaker": "Kaelen",
 				"portrait": "kaelen",
 				"text": (
-					"As marcas no meu braco reagiram ao Muro na mina... "
-					+ "e meu Nucleo de Forca entrou em sobrecarga."
+					"Sabio... seu olho reagiu as marcas no meu braco! E quando "
+					+ "toquei o Muro, vi uma mascara carmesim igual a do dia em que "
+					+ "ganhei esta cicatriz no Reator Norte."
 				),
 			},
 			{
 				"speaker": "Sabio Aldric",
 				"portrait": "aldric",
 				"text": (
-					"Autorizo seu acesso aos Portais Warp. Siga para Dunas do Clamor "
-					+ "e Selva do Lamento — o Terceiro Despertar comecou."
+					"...Ha segredos da fundacao da Torre que nao posso revelar aqui. "
+					+ "Libero os Portais Warp: procure a pesquisadora Vesper e siga "
+					+ "para Dunas do Clamor e Porto Brasa."
 				),
 			},
 		]
@@ -85,23 +87,23 @@ func _trigger_dialogue() -> void:
 				"portrait": "aldric",
 				"text": (
 					"Batedor Kaelen. Os mineradores de Geada Rubra desenterraram "
-					+ "um Muro de Palavra Runica ao norte desta vila."
+					+ "um Muro de Palavra Runica na mina ao norte desta vila."
 				),
 			},
 			{
 				"speaker": "Kaelen",
 				"portrait": "kaelen",
 				"text": (
-					"Os espectros glaciais bloquearam os trilhos da mina. "
-					+ "Vou abrir caminho e inspecionar o Muro."
+					"A energia que sai daquela mina e igual a da explosao do Reator "
+					+ "Norte ha doze anos. Vou ate la descobrir o que a Torre esconde."
 				),
 			},
 			{
 				"speaker": "Sabio Aldric",
 				"portrait": "aldric",
 				"text": (
-					"Se a Ordem do Eclipse ou os tumulos draconicos despertarem, "
-					+ "salve seus registros no Cristal Core antes de avancar."
+					"Nao deixe o passado cegar sua guarda, rapaz. Salve seus "
+					+ "registros no Cristal Core e siga pelos trilhos com cautela."
 				),
 			},
 		]
