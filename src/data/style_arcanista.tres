@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BattleStyleData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/data/battle_style_data.gd" id="1_style"]
+[ext_resource type="Resource" path="res://src/data/kaelen_arcanista_stats.tres" id="2_stats"]
+
+[resource]
+script = ExtResource("1_style")
+style_id = "arcanista_forca"
+display_name = "Arcanista de Forca"
+subtitle = "Orbes Astrais + Alcance Runico (Velocidade e Rajada)"
+stats = ExtResource("2_stats")
+dash_speed = 265.0
+attack_range = 32.0
+combo_multiplier = 1.45
+bm3_damage_bonus = 1.8
+bm3_speed_bonus = 1.3
+accent_color = Color(0.62, 0.52, 0.98, 1.0)
+bm3_color = Color(0.45, 0.96, 1.0, 1.0)

@@ -1,0 +1,13 @@
+# Cache e importações binárias geradas pelo Godot 4
+.godot/
+*.translation
+
+# Exports locais e artefatos temporários
+builds/
+export_presets.cfg
+*.tmp
+
+# Ambiente Python para ferramentas e gdtoolkit
+.venv/
+__pycache__/
+*.pyc

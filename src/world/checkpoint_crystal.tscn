@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/world/checkpoint_crystal.gd" id="1_cp"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_cp"]
+radius = 20.0
+
+[node name="CheckpointCrystal" type="Area2D"]
+collision_layer = 128
+collision_mask = 2
+script = ExtResource("1_cp")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -10)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_cp")
+
+[node name="PromptLabel" type="Label" parent="."]
+offset_left = -36.0
+offset_top = -34.0
+offset_right = 36.0
+offset_bottom = -20.0
+text = "[E] Salvar"
+horizontal_alignment = 1

@@ -1,0 +1,122 @@
+extends Node
+
+const SETTINGS_PATH: String = "user://settings.cfg"
+const SAVE_DIR: String = "user://saves"
+const SCHEMA_VERSION: int = 1
+
+var _config: ConfigFile = ConfigFile.new()
+
+
+func _ready() -> void:
+	load_settings()
+
+
+func load_settings() -> void:
+	var err: Error = _config.load(SETTINGS_PATH)
+	if err != OK and err != ERR_FILE_NOT_FOUND:
+		push_warning("Falha ao carregar %s (erro %d); a usar padroes." % [SETTINGS_PATH, err])
+
+
+func set_setting(section: String, key: String, value: Variant) -> void:
+	_config.set_value(section, key, value)
+
+
+func get_setting(section: String, key: String, default_value: Variant) -> Variant:
+	return _config.get_value(section, key, default_value)
+
+
+func save_settings() -> Error:
+	return _config.save(SETTINGS_PATH)
+
+
+func get_slot_path(slot: int, base_dir: String = SAVE_DIR) -> String:
+	return "%s/save_slot_%d.json" % [base_dir, slot]
+
+
+func has_slot(slot: int, base_dir: String = SAVE_DIR) -> bool:
+	var target: String = ProjectSettings.globalize_path(get_slot_path(slot, base_dir))
+	return FileAccess.file_exists(target) or FileAccess.file_exists(target + ".bak")
+
+
+func save_slot(slot: int, payload: Dictionary, base_dir: String = SAVE_DIR) -> bool:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base_dir))
+	var envelope: Dictionary = {
+		"schema_version": SCHEMA_VERSION,
+		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"data": payload,
+	}
+	var target: String = ProjectSettings.globalize_path(get_slot_path(slot, base_dir))
+	var tmp: String = target + ".tmp"
+	var bak: String = target + ".bak"
+
+	var file: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
+	if file == null:
+		push_error("Erro ao abrir temporario %s: %d" % [tmp, FileAccess.get_open_error()])
+		return false
+	file.store_string(JSON.stringify(envelope, "\t"))
+	file.flush()
+	file.close()
+
+	if FileAccess.file_exists(target):
+		if FileAccess.file_exists(bak):
+			DirAccess.remove_absolute(bak)
+		var bak_err: Error = DirAccess.rename_absolute(target, bak)
+		if bak_err != OK:
+			push_warning("Falha ao criar backup %s (erro %d)" % [bak, bak_err])
+
+	var swap_err: Error = DirAccess.rename_absolute(tmp, target)
+	if swap_err != OK:
+		DirAccess.remove_absolute(tmp)
+		push_error("Falha na troca atomica %s: erro %d" % [target, swap_err])
+		return false
+	return true
+
+
+func load_slot(slot: int, base_dir: String = SAVE_DIR) -> Dictionary:
+	var target: String = ProjectSettings.globalize_path(get_slot_path(slot, base_dir))
+	var parsed: Dictionary = _read_and_parse_json(target)
+	if not parsed.is_empty():
+		return _migrate_schema(parsed)
+
+	var bak: String = target + ".bak"
+	if FileAccess.file_exists(bak):
+		push_warning("Save principal ilegivel; a recuperar de %s" % bak)
+		var recovered: Dictionary = _read_and_parse_json(bak)
+		if not recovered.is_empty():
+			DirAccess.copy_absolute(bak, target)
+			return _migrate_schema(recovered)
+	return {}
+
+
+func _read_and_parse_json(abs_path: String) -> Dictionary:
+	if not FileAccess.file_exists(abs_path):
+		return {}
+	var file: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
+	if file == null:
+		return {}
+	var raw: String = file.get_as_text()
+	file.close()
+	var json: JSON = JSON.new()
+	var err: Error = json.parse(raw)
+	if err != OK or not (json.data is Dictionary):
+		push_error(
+			"JSON invalido em %s (linha %d): %s"
+			% [abs_path, json.get_error_line(), json.get_error_message()]
+		)
+		return {}
+	return json.data as Dictionary
+
+
+func _migrate_schema(envelope: Dictionary) -> Dictionary:
+	var version: int = int(envelope.get("schema_version", 0))
+	var raw_data: Variant = envelope.get("data", {})
+	var data: Dictionary = raw_data as Dictionary if raw_data is Dictionary else {}
+	if version < 1:
+		version = 1
+	if data.has("score"):
+		data["score"] = int(data.get("score", 0))
+	if data.has("player_hp"):
+		data["player_hp"] = int(data.get("player_hp", 100))
+	envelope["schema_version"] = version
+	envelope["data"] = data
+	return envelope

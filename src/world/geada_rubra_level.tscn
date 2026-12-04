@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/world/geada_rubra_level.gd" id="1_lvl"]
+
+[node name="GeadaRubraLevel" type="Node2D"]
+script = ExtResource("1_lvl")
+
+[node name="GroundLayer" type="TileMapLayer" parent="."]
+z_index = -2
+
+[node name="WallLayer" type="TileMapLayer" parent="."]
+z_index = -1
+
+[node name="DecorLayer" type="TileMapLayer" parent="."]
+z_index = 1

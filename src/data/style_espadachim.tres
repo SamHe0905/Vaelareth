@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BattleStyleData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/data/battle_style_data.gd" id="1_style"]
+[ext_resource type="Resource" path="res://src/data/kaelen_espadachim_stats.tres" id="2_stats"]
+
+[resource]
+script = ExtResource("1_style")
+style_id = "espadachim_arcano"
+display_name = "Espadachim Arcano"
+subtitle = "Katana + Orbe de Forca (Agilidade e Combos)"
+stats = ExtResource("2_stats")
+dash_speed = 250.0
+attack_range = 24.0
+combo_multiplier = 1.4
+bm3_damage_bonus = 1.7
+bm3_speed_bonus = 1.25
+accent_color = Color(0.29, 0.88, 0.96, 1.0)
+bm3_color = Color(1.0, 0.84, 0.28, 1.0)
