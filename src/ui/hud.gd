@@ -46,7 +46,7 @@ var _pulse_time: float = 0.0
 var _obj_target: Vector2 = Vector2.ZERO
 var _obj_has_target: bool = false
 
-# Chained Echoes style parchment dialogue ribbon + speech tail + cutout portrait
+# Parchment dialogue ribbon + speech tail + cutout portrait
 var _dlg_root: Control
 var _dlg_portrait: TextureRect
 var _dlg_speaker: Label
@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 	if _low_hp_active and _low_hp_overlay != null:
 		_low_hp_overlay.color.a = 0.10 + 0.08 * sin(_pulse_time * 6.5)
 
-	# Smooth trailing damage ghost bars (CrossCode / modern 16-bit ARPG polish)
+	# Smooth trailing damage ghost bars (modern 16-bit ARPG polish)
 	if _hp_ghost_bar != null and _hp_bar != null:
 		if _hp_ghost_bar.value > _hp_bar.value:
 			_hp_ghost_bar.value = move_toward(_hp_ghost_bar.value, _hp_bar.value, 45.0 * delta)
@@ -167,7 +167,7 @@ func _build_ui() -> void:
 	_low_hp_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_low_hp_overlay)
 
-	# Ultra-refined CrossCode / Chained Echoes Top-Left HUD
+	# Refined 16-bit Top-Left HUD
 	var hud_left: Control = Control.new()
 	hud_left.position = Vector2(6.0, 6.0)
 	hud_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -464,7 +464,7 @@ func _build_ui() -> void:
 	UiStyleHelper.style_label(_banner_sub, 6, UiStyleHelper.COL_TEXT)
 	ban_v.add_child(_banner_sub)
 
-	# Chained Echoes style parchment dialogue ribbon + speech tail + cutout bust!
+	# Parchment dialogue ribbon + speech tail + cutout bust
 	_dlg_root = Control.new()
 	_dlg_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dlg_root.visible = false

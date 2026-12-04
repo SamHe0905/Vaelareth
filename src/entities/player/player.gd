@@ -62,7 +62,6 @@ var _visual_scale: Vector2 = Vector2.ONE
 var _target_scale: Vector2 = Vector2.ONE
 var _visual_rot: float = 0.0
 var _target_rot: float = 0.0
-var _default_faces_left: bool = false
 var _last_walk_step: int = -1
 var _iframes_blink_t: float = 0.0
 var _skill_cds: Array[float] = [0.0, 0.0]
@@ -72,7 +71,7 @@ var _aegis_timer: float = 0.0
 var _undying_used: bool = false
 var _cached_mods: Dictionary = {}
 
-@onready var sprite: Sprite2D = $Sprite2D
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var slash_sprite: Sprite2D = $SlashSprite
 @onready var health_component: HealthComponent = $HealthComponent
 @onready var hitbox: HitboxComponent = $HitboxComponent
@@ -94,14 +93,13 @@ func _ready() -> void:
 	EventBus.player_xp_changed.connect(_on_xp_or_level_changed)
 
 	_build_ground_shadow()
-	_default_faces_left = (GameManager.selected_style_id == "guerreiro_midreth")
-	sprite.texture = _resolve_style_sheet(GameManager.selected_style_id)
-	sprite.hframes = 1
-	sprite.vframes = 1
-	sprite.frame = 0
+	var sheet_tex: Texture2D = _resolve_style_sheet(GameManager.selected_style_id)
+	sprite.sprite_frames = PlayerSpriteFrames.build(sheet_tex)
+	sprite.centered = true
 	sprite.position = Vector2.ZERO
 	sprite.offset = Vector2(0.0, BASE_SPRITE_OFFSET_Y)
-	sprite.flip_h = _default_faces_left
+	sprite.flip_h = false
+	sprite.play(&"idle_down")
 	_setup_flash_material()
 	_build_bm3_runes()
 	var combat_fx: PlayerCombatOverlay = PlayerCombatOverlay.new()
@@ -370,62 +368,59 @@ func try_activate_bm3() -> void:
 
 
 func update_sprite_pose(mode: StringName, phase: float) -> void:
-	if absf(facing_dir.x) > 0.15:
-		var moving_left: bool = facing_dir.x < 0.0
-		sprite.flip_h = (not moving_left) if _default_faces_left else moving_left
-	var dir_sign: float = -1.0 if facing_dir.x < -0.1 else 1.0
+	var dir_key: String = PlayerSpriteFrames.dir_name_from_vec(facing_dir)
+	var anim_prefix: String = "idle"
 	_target_scale = Vector2.ONE
 	_target_rot = 0.0
+	sprite.flip_h = false
+	sprite.position = Vector2.ZERO
 
 	if mode == &"idle":
 		_last_walk_step = -1
-		var breath: float = sin(phase * 3.0) * 0.025
-		_target_scale = Vector2(1.0 - breath * 0.45, 1.0 + breath)
-		sprite.position = Vector2.ZERO
+		anim_prefix = "idle"
 		_set_shadow_scale(1.0)
 	elif mode == &"walk":
-		var s: float = sin(phase * WALK_STEP_FREQ)
-		var lift: float = absf(s)
-		sprite.position = Vector2(0.0, -lift * 2.2)
-		var forward_lean: float = clampf(facing_dir.x, -1.0, 1.0) * 0.065
-		_target_rot = forward_lean + s * 0.055
-		_set_shadow_scale(1.04 - lift * 0.14)
+		anim_prefix = "walk"
+		_set_shadow_scale(1.0)
 		var step_idx: int = int(floorf((phase * WALK_STEP_FREQ) / PI))
 		if step_idx != _last_walk_step:
 			_last_walk_step = step_idx
-			apply_squash(1.07, 0.93)
+			apply_squash(1.04, 0.96)
 			emit_footstep_dust(0.75)
 			combat_kit.play_biome_footstep(GameManager.current_region_id)
-	elif mode == &"attack_windup":
-		sprite.position = Vector2.ZERO
-		_target_rot = -dir_sign * 0.18
-		_target_scale = Vector2(1.10, 0.90)
-		_set_shadow_scale(1.06)
-	elif mode == &"attack":
-		sprite.position = Vector2(0.0, -1.0)
-		_target_rot = dir_sign * 0.22
-		_target_scale = Vector2(0.92, 1.10)
-		_set_shadow_scale(1.08)
-	elif mode == &"attack_follow":
-		sprite.position = Vector2.ZERO
-		_target_rot = dir_sign * 0.06
-		_target_scale = Vector2.ONE
-		_set_shadow_scale(1.02)
+	elif mode == &"attack_windup" or mode == &"attack" or mode == &"attack_follow":
+		var c_idx: int = clampi(combo_step, 0, 2) + 1
+		anim_prefix = "attack%d" % c_idx
+		_set_shadow_scale(1.04)
+		if mode == &"attack_windup":
+			_target_scale = Vector2(1.05, 0.95)
+		elif mode == &"attack":
+			_target_scale = Vector2(0.96, 1.05)
 	elif mode == &"dash":
-		sprite.position = Vector2(0.0, -2.0)
-		_target_rot = dir_sign * 0.26
-		_target_scale = Vector2(1.16, 0.86)
-		_set_shadow_scale(0.88)
+		anim_prefix = "dash"
+		_target_scale = Vector2(1.06, 0.94)
+		_set_shadow_scale(0.90)
 	elif mode == &"hurt":
-		sprite.position = Vector2.ZERO
-		_target_rot = -dir_sign * 0.22
-		_target_scale = Vector2(1.14, 0.86)
+		anim_prefix = "hurt"
+		_target_scale = Vector2(1.08, 0.92)
 		_set_shadow_scale(1.04)
 	elif mode == &"dead":
-		sprite.position = Vector2.ZERO
-		_target_rot = -1.15 if sprite.flip_h else 1.15
-		_target_scale = Vector2(1.06, 0.92)
-		_set_shadow_scale(1.14)
+		anim_prefix = "dead"
+		_set_shadow_scale(1.12)
+
+	var anim_name: StringName = StringName("%s_%s" % [anim_prefix, dir_key])
+	if sprite != null and sprite.sprite_frames != null:
+		if sprite.sprite_frames.has_animation(anim_name):
+			if sprite.animation != anim_name:
+				sprite.play(anim_name)
+			elif not sprite.is_playing() and (mode == &"idle" or mode == &"walk" or mode == &"dash"):
+				sprite.play(anim_name)
+			if mode == &"attack_windup":
+				sprite.frame = 0
+			elif mode == &"attack":
+				sprite.frame = 1
+			elif mode == &"attack_follow":
+				sprite.frame = 2
 
 
 func perform_slash_vfx(step: int) -> void:
@@ -488,15 +483,20 @@ func play_dash_sfx() -> void:
 
 
 func spawn_dash_ghost() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or sprite.sprite_frames == null:
 		return
 	var tint: Color = (
 		style_data.bm3_color if bm3_active else style_data.accent_color
 	) if style_data != null else Color(0.35, 0.88, 1.0, 1.0)
 	var ghost_pos: Vector2 = sprite.global_position + Vector2(0.0, BASE_SPRITE_OFFSET_Y)
-	EventBus.dash_ghost_requested.emit(
-		sprite.texture, Rect2(), ghost_pos, sprite.flip_h, tint
+	var frame_tex: Texture2D = sprite.sprite_frames.get_frame_texture(
+		sprite.animation, sprite.frame
 	)
+	if frame_tex is AtlasTexture:
+		var at: AtlasTexture = frame_tex as AtlasTexture
+		EventBus.dash_ghost_requested.emit(at.atlas, at.region, ghost_pos, false, tint)
+	elif frame_tex != null:
+		EventBus.dash_ghost_requested.emit(frame_tex, Rect2(), ghost_pos, false, tint)
 
 
 func _tick_timers_and_passives(delta: float) -> void:

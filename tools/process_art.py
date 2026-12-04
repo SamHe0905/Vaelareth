@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smart 16-bit pixel-art post-processor for Vaelareth (Chained Echoes / Sea of Stars style).
+"""Smart 16-bit pixel-art post-processor for Vaelareth.
 Takes generated master images, performs flood-fill magenta chroma-key removal with edge despill,
 crops tightly, quantizes to clean 16-bit palettes with crisp binary alpha, adds grounded
 elliptical drop-shadows to overworld sprites, and outputs Godot-ready PNGs.
@@ -167,7 +167,7 @@ def process_all(
     m_q = m_img.quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGBA")
     m_q.save(SPRITES / "geada_rubra_map.png")
 
-    # 2. 4 Cutout Portraits (64x64 transparent busts, Chained Echoes style!)
+    # 2. 4 Cutout Portraits (64x64 transparent 16-bit busts)
     p_quads = split_2x2(Image.open(portraits_path))
     p_names = ("portrait_kaelen.png", "portrait_aldric.png", "portrait_kravok.png", "portrait_caldris.png")
     for quad, name in zip(p_quads, p_names):
@@ -175,7 +175,7 @@ def process_all(
         out = fit_sprite(cut, 64, 64, pad=1, colors=48, add_shadow=False, align_bottom=True)
         out.save(PORTRAITS / name)
 
-    # 3. 4 Character Sprites (40x46 heroic Chained Echoes/CrossCode sprites with grounded shadow!)
+    # 3. 4 Character Sprites (40x46 heroic 16-bit sprites with grounded shadow!)
     c_quads = split_2x2(Image.open(chars_path))
     c_names = ("kaelen_espadachim.png", "kaelen_guerreiro.png", "kaelen_arcanista.png", "aldric_sprite.png")
     for quad, name in zip(c_quads, c_names):
@@ -183,7 +183,7 @@ def process_all(
         out = fit_sprite(cut, 40, 46, pad=2, colors=40, add_shadow=True, align_bottom=True)
         out.save(SPRITES / name)
 
-    # 4. Colossal Kravok-Veyr Boss Sprite (176x132 richly shaded Chained Echoes dragon!)
+    # 4. Colossal Kravok-Veyr Boss Sprite (176x132 richly shaded 16-bit dragon!)
     d_cut = remove_magenta_bg(Image.open(dragon_path))
     d_out = fit_sprite(d_cut, 176, 132, pad=3, colors=64, add_shadow=False, align_bottom=False)
     d_out.save(SPRITES / "kravok_boss.png")

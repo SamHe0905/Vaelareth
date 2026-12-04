@@ -7,6 +7,7 @@ func enter(_prev_state: StringName) -> void:
 	var p: Player = actor as Player
 	if p != null:
 		p.anim_timer = 0.0
+		p.update_sprite_pose(&"walk", 0.0)
 
 
 func physics_update(delta: float) -> void:

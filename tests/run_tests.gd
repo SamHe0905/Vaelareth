@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 60
+const EXPECTED_CHECKS: int = 62
 const PLAYER_TEST_PATH: String = "res://src/entities/player/player.tscn"
 const HUD_TEST_PATH: String = "res://src/ui/hud.tscn"
 const BOSS_TEST_PATH: String = "res://src/entities/enemies/campaign_boss.tscn"
@@ -29,6 +29,7 @@ func _ready() -> void:
 	_test_combat_relics_qol_and_endgame()
 	_test_combat_rework_telegraphs_aim_dodge_poise()
 	SliceTests.run_phase1(self, _expect)
+	SliceTests.run_phase2(self, _expect)
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -161,7 +162,7 @@ func _test_polish_systems() -> void:
 	var d_tex: Texture2D = load("res://src/assets/sprites/kravok_boss.png") as Texture2D
 	_expect(
 		map_tex != null and w_sheet != null and d_tex != null,
-		"Assets Chained Echoes (mapa 768x512 + Kaelen + Kravok boss) carregam"
+		"Assets 16-bit originais (mapa + Kaelen + Kravok boss) carregam"
 	)
 
 	var boss_packed: PackedScene = load(
@@ -458,20 +459,21 @@ func _test_visual_polish_and_animation() -> void:
 		var has_shadow: bool = p.get_node_or_null("GroundShadow") != null
 		p.facing_dir = Vector2.RIGHT
 		p.update_sprite_pose(&"walk", 0.15)
-		var faces_right_flipped: bool = p.sprite.flip_h
+		var anim_r: StringName = p.sprite.animation
 		p.facing_dir = Vector2.LEFT
 		p.update_sprite_pose(&"walk", 0.30)
-		var faces_left_unflipped: bool = not p.sprite.flip_h
+		var anim_l: StringName = p.sprite.animation
 		anim_ok = (
 			has_shadow
 			and p.sprite.offset.y < -18.0
-			and faces_right_flipped
-			and faces_left_unflipped
+			and anim_r == &"walk_right"
+			and anim_l == &"walk_left"
+			and not p.sprite.flip_h
 		)
 		remove_child(p)
 		p.free()
 	GameManager.selected_style_id = "espadachim_arcano"
-	_expect(anim_ok, "Player usa pivot nos pes com GroundShadow e Guerreiro sem moonwalk")
+	_expect(anim_ok, "Player usa AnimatedSprite2D 4-direcoes com GroundShadow sem moonwalk")
 
 
 func _test_rpg_expansion_systems() -> void:

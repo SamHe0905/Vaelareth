@@ -64,7 +64,7 @@ def make_icons() -> None:
         fr.putpixel((cx, cy), GOLD_HI)
     fr.save(OUT / "hud_portrait_frame.png")
 
-    # 5. Chained Echoes Dialogue Speech Tail (12x10 pointing left toward portrait)
+    # 5. Dialogue Speech Tail (12x10 pointing left toward portrait)
     tl = Image.new("RGBA", (12, 10), (0, 0, 0, 0))
     d = ImageDraw.Draw(tl)
     d.polygon([(0, 8), (11, 1), (11, 9)], fill=(242, 235, 219, 250))

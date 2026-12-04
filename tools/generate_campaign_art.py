@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""High-craft 16-bit Chained Echoes / Sea of Stars pixel art generator for Vaelareth
+"""High-craft 16-bit pixel art generator for Vaelareth
 campaign assets (painted 768x512 region maps, 64x64 transparent bust cutout portraits,
 and detailed Act III-V sprites & colossal bosses).
 """
@@ -65,7 +65,7 @@ def draw_bust_portrait(
     eye_col: tuple[int, int, int, int],
     style: str = "standard",
 ) -> None:
-    """Renders a 64x64 transparent Chained Echoes style bust portrait (drawn at 128x128 -> 64x64)."""
+    """Renders a 64x64 transparent 16-bit bust portrait (drawn at 128x128 -> 64x64)."""
     img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 

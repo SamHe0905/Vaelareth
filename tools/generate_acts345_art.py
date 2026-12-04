@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates Act III, IV & V 16-bit painterly 768x512 region maps, humanoid/enemy sprites,
-colossal bosses, and final portraits matching Vaelareth's Chained Echoes / Sea of Stars style.
+colossal bosses, and final portraits matching Vaelareth's 16-bit painterly pixel-art style.
 """
 
 from __future__ import annotations

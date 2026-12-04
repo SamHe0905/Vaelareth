@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Clean shadow-stripper & bottom-foot aligner for Vaelareth's original illustrated sprites.
-Preserves 100% of the original Chained Echoes artwork intact (zero sliced capes/weapons/limbs!):
+Preserves 100% of the original illustrated artwork intact (zero sliced capes/weapons/limbs!):
 - Strips ONLY the baked semi-transparent floor shadow (alpha < 200)
 - Aligns every sprite's boots cleanly to the bottom row (y = h - 1) so Godot's bottom-pivoted
   Sprite2D (offset.y = -h/2) plants boots firmly on top of the separate GroundShadow node!

@@ -81,3 +81,85 @@ static func run_phase1(host: Node, expect_cb: Callable) -> void:
 	expect_cb.call(
 		enchant_ok, "Fase 1: Lamina Encantada e pura no calculo e so consome no acerto real"
 	)
+
+
+static func run_phase2(host: Node, expect_cb: Callable) -> void:
+	var p_pk: PackedScene = load(PLAYER_PATH) as PackedScene
+	var styles_ok: bool = true
+	for sid: String in ["espadachim_arcano", "guerreiro_midreth", "arcanista_forca"]:
+		GameManager.selected_style_id = sid
+		var p: Player = p_pk.instantiate() as Player
+		if p == null:
+			styles_ok = false
+			continue
+		host.add_child(p)
+		var sf: SpriteFrames = p.sprite.sprite_frames
+		if sf == null:
+			styles_ok = false
+		else:
+			for dir_k: String in ["down", "up", "right", "left"]:
+				var idle_n: StringName = StringName("idle_" + dir_k)
+				var walk_n: StringName = StringName("walk_" + dir_k)
+				var atk1_n: StringName = StringName("attack1_" + dir_k)
+				var atk3_n: StringName = StringName("attack3_" + dir_k)
+				var dash_n: StringName = StringName("dash_" + dir_k)
+				var hurt_n: StringName = StringName("hurt_" + dir_k)
+				var dead_n: StringName = StringName("dead_" + dir_k)
+				if (
+					not sf.has_animation(idle_n)
+					or sf.get_frame_count(idle_n) < 3
+					or not sf.has_animation(walk_n)
+					or sf.get_frame_count(walk_n) < 4
+					or not sf.has_animation(atk1_n)
+					or sf.get_frame_count(atk1_n) < 3
+					or not sf.has_animation(atk3_n)
+					or sf.get_frame_count(atk3_n) < 3
+					or not sf.has_animation(dash_n)
+					or sf.get_frame_count(dash_n) < 2
+					or not sf.has_animation(hurt_n)
+					or sf.get_frame_count(hurt_n) < 2
+					or not sf.has_animation(dead_n)
+					or sf.get_frame_count(dead_n) < 3
+				):
+					styles_ok = false
+		host.remove_child(p)
+		p.free()
+	GameManager.selected_style_id = "espadachim_arcano"
+	expect_cb.call(
+		styles_ok, "Fase 2: 3 estilos possuem SpriteFrames 4-dir com quadros reais por estado"
+	)
+
+	var p_fsm: Player = p_pk.instantiate() as Player
+	var fsm_anim_ok: bool = false
+	if p_fsm != null:
+		host.add_child(p_fsm)
+		p_fsm.facing_dir = Vector2.RIGHT
+		p_fsm.state_machine.transition_to(&"Move")
+		var a_move: StringName = p_fsm.sprite.animation
+		p_fsm.combo_step = 0
+		p_fsm.state_machine.transition_to(&"Attack")
+		var a_atk1: StringName = p_fsm.sprite.animation
+		p_fsm.facing_dir = Vector2.LEFT
+		p_fsm.state_machine.transition_to(&"Dash")
+		var a_dash: StringName = p_fsm.sprite.animation
+		p_fsm.facing_dir = Vector2.UP
+		p_fsm.state_machine.transition_to(&"Idle")
+		var a_idle: StringName = p_fsm.sprite.animation
+		p_fsm.facing_dir = Vector2.DOWN
+		p_fsm.state_machine.transition_to(&"Hurt")
+		var a_hurt: StringName = p_fsm.sprite.animation
+		p_fsm.state_machine.transition_to(&"Dead")
+		var a_dead: StringName = p_fsm.sprite.animation
+		fsm_anim_ok = (
+			a_idle == &"idle_up"
+			and a_move == &"walk_right"
+			and a_atk1 == &"attack1_right"
+			and a_dash == &"dash_left"
+			and a_hurt == &"hurt_down"
+			and a_dead == &"dead_down"
+		)
+		host.remove_child(p_fsm)
+		p_fsm.free()
+	expect_cb.call(
+		fsm_anim_ok, "Fase 2: StateMachine do Player aciona animacoes reais por estado e direcao"
+	)
