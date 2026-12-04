@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 21
+const EXPECTED_CHECKS: int = 23
 
 var _passed: int = 0
 var _failed: int = 0
@@ -15,6 +15,7 @@ func _ready() -> void:
 	_test_act1_scenes_boot_clean()
 	_test_polish_systems()
 	_test_campaign_systems()
+	_test_act2_scenes_boot_clean()
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
@@ -265,6 +266,36 @@ func _test_campaign_systems() -> void:
 	EventBus.dialogue_choice_selected.disconnect(cb)
 	_expect(picked[0] == "opt_a", "HUD dialogo multipla escolha emite choice_id")
 	GameManager.reset_run("espadachim_arcano")
+
+
+func _test_act2_scenes_boot_clean() -> void:
+	var act2_paths: Array[String] = [
+		"res://src/world/act2/dunas_clamor_level.tscn",
+		"res://src/world/act2/selva_lamento_level.tscn",
+		"res://src/world/act2/porto_brasa_level.tscn",
+		"res://src/world/act2/bastiao_quebrado_level.tscn",
+	]
+	var all_booted: bool = true
+	for path: String in act2_paths:
+		var pk: PackedScene = load(path) as PackedScene
+		var inst: Node = pk.instantiate() if pk != null else null
+		if inst == null:
+			all_booted = false
+			continue
+		add_child(inst)
+		if inst.get_node_or_null("PixelCamera") == null:
+			all_booted = false
+		remove_child(inst)
+		inst.free()
+	AudioManager.stop_all()
+	_expect(all_booted, "Todas 4 regioes do Ato II instanciam sem erro")
+
+	var portraits_ok: bool = true
+	for p_name: String in ["lorian", "elara", "kora", "vesper", "lyra", "varek"]:
+		var tex: Texture2D = load("res://src/assets/portraits/portrait_%s.png" % p_name) as Texture2D
+		if tex == null:
+			portraits_ok = false
+	_expect(portraits_ok, "Todos 6 retratos do Ato II carregam corretamente")
 
 
 func _inc_counter(arr: Array[int]) -> void:
