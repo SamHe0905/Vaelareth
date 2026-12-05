@@ -20,10 +20,13 @@ var _ring_pool: Array[Dictionary] = []
 var _ring_cursor: int = 0
 var _ghost_pool: Array[Dictionary] = []
 var _ghost_cursor: int = 0
+var _add_mat: CanvasItemMaterial = null
 
 
 func _ready() -> void:
 	z_index = 18
+	_add_mat = CanvasItemMaterial.new()
+	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_init_pools()
 	EventBus.damage_number_requested.connect(_on_damage_number)
 	EventBus.hit_burst_requested.connect(_on_hit_burst)
@@ -63,14 +66,17 @@ func _init_pools() -> void:
 		var burst: CPUParticles2D = CPUParticles2D.new()
 		burst.emitting = false
 		burst.one_shot = true
-		burst.explosiveness = 0.92
-		burst.lifetime = 0.30
+		burst.explosiveness = 0.94
+		burst.lifetime = 0.34
 		burst.spread = 180.0
-		burst.gravity = Vector2(0.0, 95.0)
-		burst.initial_velocity_min = 26.0
-		burst.initial_velocity_max = 78.0
-		burst.scale_amount_min = 1.2
-		burst.scale_amount_max = 2.6
+		burst.gravity = Vector2(0.0, 82.0)
+		burst.initial_velocity_min = 34.0
+		burst.initial_velocity_max = 98.0
+		burst.damping_min = 40.0
+		burst.damping_max = 80.0
+		burst.scale_amount_min = 1.4
+		burst.scale_amount_max = 3.2
+		burst.material = _add_mat
 		add_child(burst)
 		_burst_pool.append(burst)
 
@@ -95,7 +101,8 @@ func _init_pools() -> void:
 		rsp.texture = RING_TEX
 		rsp.hframes = 4
 		rsp.visible = false
-		rsp.z_index = 2
+		rsp.z_index = 3
+		rsp.material = _add_mat
 		add_child(rsp)
 		_ring_pool.append({
 			"node": rsp,
@@ -109,6 +116,7 @@ func _init_pools() -> void:
 		var gsp: Sprite2D = Sprite2D.new()
 		gsp.visible = false
 		gsp.z_index = -17
+		gsp.material = _add_mat
 		add_child(gsp)
 		_ghost_pool.append({
 			"node": gsp,

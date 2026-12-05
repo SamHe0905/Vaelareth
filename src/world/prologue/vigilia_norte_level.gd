@@ -144,9 +144,15 @@ func _spawn_region_content() -> void:
 	)
 
 	_spawn_halo_list([
-		{"pos": Vector2(400.0, 588.0), "col": Color(1.0, 0.66, 0.28, 0.44)},
-		{"pos": Vector2(560.0, 178.0), "col": Color(1.0, 0.42, 0.28, 0.52)},
-		{"pos": Vector2(1018.0, 574.0), "col": Color(0.42, 0.94, 1.0, 0.40)},
+		{"pos": Vector2(400.0, 588.0), "col": Color(1.0, 0.72, 0.30, 0.48)},
+		{"pos": Vector2(218.0, 616.0), "col": Color(1.0, 0.56, 0.24, 0.44)},
+		{"pos": Vector2(316.0, 646.0), "col": Color(0.36, 0.92, 1.0, 0.42)},
+		{"pos": Vector2(484.0, 646.0), "col": Color(0.46, 0.88, 1.0, 0.40)},
+		{"pos": Vector2(560.0, 396.0), "col": Color(0.42, 0.86, 1.0, 0.36)},
+		{"pos": Vector2(560.0, 178.0), "col": Color(1.0, 0.42, 0.24, 0.62)},
+		{"pos": Vector2(468.0, 224.0), "col": Color(1.0, 0.50, 0.22, 0.40)},
+		{"pos": Vector2(652.0, 224.0), "col": Color(1.0, 0.50, 0.22, 0.40)},
+		{"pos": Vector2(1018.0, 574.0), "col": Color(0.42, 0.94, 1.0, 0.46)},
 	])
 
 
@@ -166,6 +172,24 @@ func _spawn_ambient_particles() -> void:
 	snow.color = Color(0.92, 0.96, 1.0, 0.45)
 	snow.z_index = 14
 	add_child(snow)
+
+	var embers: CPUParticles2D = CPUParticles2D.new()
+	embers.position = Vector2(560.0, 198.0)
+	embers.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	embers.emission_rect_extents = Vector2(140.0, 48.0)
+	embers.direction = Vector2(0.0, -1.0)
+	embers.spread = 28.0
+	embers.gravity = Vector2(0.0, -8.0)
+	embers.initial_velocity_min = 10.0
+	embers.initial_velocity_max = 26.0
+	embers.amount = 26
+	embers.lifetime = 3.2
+	embers.preprocess = 2.0
+	embers.scale_amount_min = 1.2
+	embers.scale_amount_max = 2.4
+	embers.color = Color(1.0, 0.62, 0.26, 0.78)
+	embers.z_index = 13
+	add_child(embers)
 
 
 func _on_region_ready() -> void:

@@ -109,6 +109,9 @@ func _ready() -> void:
 	slash_sprite.texture = SLASH_TEX
 	slash_sprite.hframes = 3
 	slash_sprite.visible = false
+	var slash_add: CanvasItemMaterial = CanvasItemMaterial.new()
+	slash_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	slash_sprite.material = slash_add
 
 	hitbox.collision_layer = 8
 	hitbox.collision_mask = 0
