@@ -74,8 +74,27 @@ func _physics_process(delta: float) -> void:
 			if telegraph_overlay != null:
 				telegraph_overlay.set_staggered(false)
 	if sprite != null and not health_component.is_dead:
-		var bob: float = sin(_anim_t * 5.0) * 1.4
-		sprite.position = Vector2(0.0, bob)
+		var spd_len: float = velocity.length()
+		var is_tele: bool = telegraph_overlay != null and telegraph_overlay.active
+		if is_tele:
+			var shake_x: float = sin(_anim_t * 48.0) * 1.4
+			var prog: float = telegraph_overlay.progress
+			sprite.position = Vector2(shake_x, -1.5 * prog)
+			sprite.rotation = lerpf(sprite.rotation, 0.0, 0.25)
+			sprite.scale = Vector2(1.0 - 0.08 * prog, 1.0 + 0.12 * prog)
+		elif spd_len > 8.0:
+			var step_wave: float = absf(sin(_anim_t * 11.0))
+			sprite.position = Vector2(0.0, -step_wave * 3.0)
+			var lean: float = clampf(velocity.x / 180.0, -0.14, 0.14)
+			sprite.rotation = lerpf(sprite.rotation, lean, 0.22)
+			var sc_y: float = 1.0 + (step_wave - 0.5) * 0.08
+			sprite.scale = Vector2(1.0 / sc_y, sc_y)
+		else:
+			var breath: float = sin(_anim_t * 4.2)
+			sprite.position = Vector2(0.0, breath * 1.2)
+			sprite.rotation = lerpf(sprite.rotation, 0.0, 0.2)
+			if not is_punishable:
+				sprite.scale = Vector2(1.0 - breath * 0.025, 1.0 + breath * 0.03)
 
 
 func get_effective_speed() -> float:

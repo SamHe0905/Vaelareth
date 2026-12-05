@@ -32,7 +32,7 @@ const STYLE_MAP: Dictionary[String, BattleStyleData] = {
 const MAX_ENERGY: float = 100.0
 const BM3_DURATION: float = 12.0
 const COMBO_DECAY: float = 2.6
-const BASE_SPRITE_OFFSET_Y: float = -23.0
+const BASE_SPRITE_OFFSET_Y: float = -26.0
 const WALK_STEP_FREQ: float = 10.5
 
 var style_data: BattleStyleData

@@ -1,16 +1,16 @@
 class_name PlayerSpriteFrames
 extends RefCounted
 
-const CELL_SIZE: int = 48
+const CELL_SIZE: int = 64
 const DIRS: Array[String] = ["down", "up", "right", "left"]
 
 const ANIM_SPECS: Array[Dictionary] = [
 	{"name": "idle", "cols": [0, 1, 2], "fps": 5.0, "loop": true},
-	{"name": "walk", "cols": [3, 4, 5, 6], "fps": 9.5, "loop": true},
-	{"name": "attack1", "cols": [7, 8, 9], "fps": 16.0, "loop": false},
-	{"name": "attack2", "cols": [10, 11, 12], "fps": 16.0, "loop": false},
-	{"name": "attack3", "cols": [13, 14, 15], "fps": 14.0, "loop": false},
-	{"name": "dash", "cols": [16, 17], "fps": 14.0, "loop": true},
+	{"name": "walk", "cols": [3, 4, 5, 6], "fps": 10.5, "loop": true},
+	{"name": "attack1", "cols": [7, 8, 9], "fps": 15.0, "loop": false},
+	{"name": "attack2", "cols": [10, 11, 12], "fps": 15.0, "loop": false},
+	{"name": "attack3", "cols": [13, 14, 15], "fps": 13.0, "loop": false},
+	{"name": "dash", "cols": [16, 17], "fps": 12.0, "loop": true},
 	{"name": "hurt", "cols": [18, 19], "fps": 10.0, "loop": false},
 	{"name": "dead", "cols": [20, 21, 22], "fps": 7.0, "loop": false},
 ]
