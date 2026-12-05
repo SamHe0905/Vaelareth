@@ -317,3 +317,67 @@ static func run_phase4(host: Node, expect_cb: Callable) -> void:
 	expect_cb.call(
 		chanter_ok, "Fase 4: RuneChanter canaliza ChantBuff e fortalece aliados proximos"
 	)
+
+
+static func run_phase5(host: Node, expect_cb: Callable) -> void:
+	var prev_state: GameManager.GameState = GameManager.current_state
+	GameManager.current_state = GameManager.GameState.PLAYING
+	var kv_pk: PackedScene = (
+		load("res://src/entities/enemies/kravok_veyr/kravok_veyr.tscn") as PackedScene
+	)
+	var kv: KravokVeyr = kv_pk.instantiate() as KravokVeyr
+	var cycle_ok: bool = false
+	var poise_ok: bool = false
+	if kv != null:
+		kv.global_position = Vector2(384.0, 140.0)
+		host.add_child(kv)
+		var idle_safe: bool = not kv.hitbox.is_active
+		kv.start_swoop_telegraph()
+		kv._physics_process(0.25)
+		var tele_ok: bool = (
+			kv.boss_state == KravokVeyr.BossState.SWOOP_WINDUP
+			and kv.telegraph_overlay != null
+			and kv.telegraph_overlay.active
+			and not kv.hitbox.is_active
+		)
+		kv._physics_process(0.40)
+		var dive_active: bool = (
+			kv.boss_state == KravokVeyr.BossState.SWOOP_DIVE and kv.hitbox.is_active
+		)
+		kv._physics_process(0.70)
+		var punish_ok: bool = (
+			kv.boss_state == KravokVeyr.BossState.PUNISH_LANDED
+			and kv.is_punishable
+			and not kv.hitbox.is_active
+		)
+		var hp_p: int = kv.health_component.current_hp
+		kv.health_component.take_damage(20, Vector2.ZERO)
+		var punish_bonus: bool = (hp_p - kv.health_component.current_hp) >= 25
+		cycle_ok = idle_safe and tele_ok and dive_active and punish_ok and punish_bonus
+
+		var staggered_emitted: Array[bool] = [false]
+		var cb_st: Callable = func(_n: String, _d: float) -> void: staggered_emitted[0] = true
+		EventBus.boss_staggered.connect(cb_st)
+		kv.add_poise_damage(100.0)
+		EventBus.boss_staggered.disconnect(cb_st)
+		var in_stag: bool = (
+			kv.boss_state == KravokVeyr.BossState.STAGGERED
+			and kv.stagger_timer > 2.0
+			and staggered_emitted[0]
+		)
+		kv.health_component._process(1.0)
+		var hp_s: int = kv.health_component.current_hp
+		kv.health_component.take_damage(20, Vector2.ZERO)
+		var stag_bonus: bool = (hp_s - kv.health_component.current_hp) >= 30
+		poise_ok = in_stag and stag_bonus
+		host.remove_child(kv)
+		kv.free()
+	GameManager.current_state = prev_state
+	AudioManager.stop_all()
+	expect_cb.call(
+		cycle_ok,
+		"Fase 5: Kravok-Veyr telegrafa mergulho, ativa hitbox so no bote e abre janela de punicao"
+	)
+	expect_cb.call(
+		poise_ok, "Fase 5: Kravok-Veyr possui barra de Poise com Stagger e +50% dano recebido"
+	)

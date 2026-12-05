@@ -171,6 +171,10 @@ func _execute_parry(player: Player, incoming_hitbox: HitboxComponent) -> bool:
 		boss.add_poise_damage(100.0)
 	elif owner_node is CampaignBoss:
 		(owner_node as CampaignBoss).add_poise_damage(100.0)
+	elif owner_node != null and owner_node.get_parent() is KravokVeyr:
+		(owner_node.get_parent() as KravokVeyr).add_poise_damage(100.0)
+	elif owner_node is KravokVeyr:
+		(owner_node as KravokVeyr).add_poise_damage(100.0)
 	return true
 
 
@@ -298,5 +302,7 @@ func _damage_enemies_in_radius(player: Player, center: Vector2, radius: float, d
 				hits += 1
 				if child is CampaignBoss:
 					(child as CampaignBoss).add_poise_damage(38.0)
+				elif child is KravokVeyr:
+					(child as KravokVeyr).add_poise_damage(38.0)
 	if hits > 0:
 		player.on_skill_hit_enemies(hits)

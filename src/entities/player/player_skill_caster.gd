@@ -289,6 +289,7 @@ func _damage_enemies_in_radius(
 			if not kv.health_component.is_dead and in_k:
 				var kv_dmg: int = int(roundf(float(dmg) * (1.0 + player.get_boss_dmg_bonus())))
 				if kv.health_component.take_damage(kv_dmg, Vector2.ZERO):
+					kv.add_poise_damage(26.0)
 					hit_count += 1
 					hit_boss = true
 	if hit_count > 0:
