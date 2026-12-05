@@ -49,19 +49,19 @@ func _build_custom_world() -> bool:
 
 
 func _get_spawn_pos() -> Vector2:
-	return Vector2(400.0, 650.0)
+	return Vector2(576.0, 636.0)
 
 
 func _get_checkpoint_pos() -> Vector2:
-	return Vector2(316.0, 650.0)
+	return Vector2(496.0, 636.0)
 
 
 func _get_warp_pos() -> Vector2:
-	return Vector2(484.0, 650.0)
+	return Vector2(656.0, 636.0)
 
 
 func _get_forge_pos() -> Vector2:
-	return Vector2(218.0, 616.0)
+	return Vector2(416.0, 586.0)
 
 
 func _get_ambient_tint() -> Color:
@@ -73,46 +73,46 @@ func _get_collision_rects() -> Array[Rect2]:
 
 
 func _spawn_region_content() -> void:
-	# Courtyard companions & faction emissaries introducing the world organically
+	# Companheiros e emissarios na praca de pedra central da Vigilia do Norte
 	_spawn_story_npc(
-		"lorian_pro", Vector2(364.0, 588.0), LORIAN_TEX, "[E] Lorian", _on_npc_interacted
+		"lorian_pro", Vector2(534.0, 558.0), LORIAN_TEX, "[E] Lorian", _on_npc_interacted
 	)
 	_spawn_story_npc(
-		"elara_pro", Vector2(438.0, 588.0), ELARA_TEX, "[E] Elara", _on_npc_interacted, true
+		"elara_pro", Vector2(618.0, 558.0), ELARA_TEX, "[E] Elara", _on_npc_interacted, true
 	)
 	_spawn_story_npc(
-		"kora_pro", Vector2(820.0, 588.0), KORA_TEX, "[E] Kora (Treino)", _on_npc_interacted, true
+		"kora_pro", Vector2(812.0, 594.0), KORA_TEX, "[E] Kora (Treino)", _on_npc_interacted, true
 	)
 	_spawn_story_npc(
 		"emissaries_pro",
-		Vector2(246.0, 548.0),
+		Vector2(452.0, 552.0),
 		ALDRIC_TEX,
 		"[E] Aldric & Emissarios",
 		_on_npc_interacted
 	)
 	_spawn_story_npc(
-		"solaria_env", Vector2(198.0, 560.0), LYRA_TEX, "[E] Emissaria Solaria", _on_npc_interacted
+		"solaria_env", Vector2(412.0, 562.0), LYRA_TEX, "[E] Emissaria Solaria", _on_npc_interacted
 	)
 	_spawn_story_npc(
 		"noctis_env",
-		Vector2(292.0, 560.0),
+		Vector2(492.0, 562.0),
 		VAREK_TEX,
 		"[E] Legado Noctis",
 		_on_npc_interacted,
 		true
 	)
 
-	# Northern Crater Memorial (Q01 + Prologue climax)
+	# Memorial do Reator Norte (alinhado a lapide pintada no topo da cratera!)
 	_spawn_story_npc(
 		"crater_memorial",
-		Vector2(560.0, 168.0),
+		Vector2(576.0, 118.0),
 		SHRINE_TEX,
 		"[E] Memorial Reator Norte",
 		_on_npc_interacted
 	)
 	_spawn_story_npc(
 		"gate_geada",
-		Vector2(1018.0, 588.0),
+		Vector2(1018.0, 668.0),
 		PORTAL_TEX,
 		"[E] Marchar a Geada Rubra",
 		_on_npc_interacted
@@ -120,39 +120,38 @@ func _spawn_region_content() -> void:
 
 	# Encontros taticos do Prologo:
 	# 1) Patio Leste: 1 Espreitador Glacial (ensina combo, telegraph e Parry)
-	var sparring: Act1EnemyBase = _spawn_act1_enemy(STALKER_SCENE, Vector2(908.0, 568.0))
+	var sparring: Act1EnemyBase = _spawn_act1_enemy(STALKER_SCENE, Vector2(936.0, 594.0))
 	sparring.max_hp_value = 46
 	sparring.attack_damage = 9
 
-	# 2) Ponte Norte: 1 Espreitador + 1 Arqueiro de Geada (ensina aproximacao e reflexo)
-	_spawn_act1_enemy(STALKER_SCENE, Vector2(560.0, 386.0))
-	_spawn_act1_enemy(ARCHER_SCENE, Vector2(560.0, 316.0))
+	# 2) Ponte Central: 1 Espreitador + 1 Arqueiro de Geada (ensina aproximacao e reflexo)
+	_spawn_act1_enemy(STALKER_SCENE, Vector2(576.0, 412.0))
+	_spawn_act1_enemy(ARCHER_SCENE, Vector2(576.0, 326.0))
 
 	# 3) Cratera do Reator Norte: Trio tatico (Golem tanque + Arqueiro + Cantora de Runas)
-	var g_golem: Act1EnemyBase = _spawn_act1_enemy(GOLEM_SCENE, Vector2(560.0, 220.0))
-	var g_archer: Act1EnemyBase = _spawn_act1_enemy(ARCHER_SCENE, Vector2(468.0, 224.0))
-	var g_chanter: Act1EnemyBase = _spawn_act1_enemy(CHANTER_SCENE, Vector2(652.0, 224.0))
+	var g_golem: Act1EnemyBase = _spawn_act1_enemy(GOLEM_SCENE, Vector2(576.0, 198.0))
+	var g_archer: Act1EnemyBase = _spawn_act1_enemy(ARCHER_SCENE, Vector2(472.0, 186.0))
+	var g_chanter: Act1EnemyBase = _spawn_act1_enemy(CHANTER_SCENE, Vector2(680.0, 186.0))
 	_crater_guards = [g_golem, g_archer, g_chanter]
 
-	_spawn_lore_tablet("codex_02", Vector2(168.0, 646.0))
-	_spawn_lore_tablet("codex_03", Vector2(730.0, 248.0))
+	_spawn_lore_tablet("codex_02", Vector2(364.0, 628.0))
+	_spawn_lore_tablet("codex_03", Vector2(746.0, 206.0))
 
 	_spawn_pickups_and_crates(
-		[Vector2(560.0, 396.0), Vector2(364.0, 212.0), Vector2(756.0, 212.0)],
-		[Vector2(760.0, 624.0), Vector2(964.0, 624.0), Vector2(464.0, 488.0)],
-		[Vector2(452.0, 256.0), Vector2(668.0, 256.0)]
+		[Vector2(576.0, 456.0), Vector2(396.0, 196.0), Vector2(756.0, 196.0)],
+		[Vector2(768.0, 646.0), Vector2(968.0, 646.0), Vector2(468.0, 668.0)],
+		[Vector2(452.0, 228.0), Vector2(700.0, 228.0)]
 	)
 
 	_spawn_halo_list([
-		{"pos": Vector2(400.0, 588.0), "col": Color(1.0, 0.72, 0.30, 0.48)},
-		{"pos": Vector2(218.0, 616.0), "col": Color(1.0, 0.56, 0.24, 0.44)},
-		{"pos": Vector2(316.0, 646.0), "col": Color(0.36, 0.92, 1.0, 0.42)},
-		{"pos": Vector2(484.0, 646.0), "col": Color(0.46, 0.88, 1.0, 0.40)},
-		{"pos": Vector2(560.0, 396.0), "col": Color(0.42, 0.86, 1.0, 0.36)},
-		{"pos": Vector2(560.0, 178.0), "col": Color(1.0, 0.42, 0.24, 0.62)},
-		{"pos": Vector2(468.0, 224.0), "col": Color(1.0, 0.50, 0.22, 0.40)},
-		{"pos": Vector2(652.0, 224.0), "col": Color(1.0, 0.50, 0.22, 0.40)},
-		{"pos": Vector2(1018.0, 574.0), "col": Color(0.42, 0.94, 1.0, 0.46)},
+		{"pos": Vector2(496.0, 474.0), "col": Color(1.0, 0.72, 0.28, 0.44)},
+		{"pos": Vector2(656.0, 474.0), "col": Color(1.0, 0.72, 0.28, 0.44)},
+		{"pos": Vector2(496.0, 662.0), "col": Color(1.0, 0.72, 0.28, 0.44)},
+		{"pos": Vector2(656.0, 662.0), "col": Color(1.0, 0.72, 0.28, 0.44)},
+		{"pos": Vector2(524.0, 274.0), "col": Color(1.0, 0.74, 0.30, 0.46)},
+		{"pos": Vector2(628.0, 274.0), "col": Color(1.0, 0.74, 0.30, 0.46)},
+		{"pos": Vector2(576.0, 140.0), "col": Color(1.0, 0.46, 0.22, 0.56)},
+		{"pos": Vector2(1018.0, 654.0), "col": Color(0.42, 0.94, 1.0, 0.44)},
 	])
 
 
@@ -214,12 +213,12 @@ func _refresh_objective() -> void:
 		EventBus.objective_updated.emit(
 			"Prologo concluido! Siga pelo Portao Leste para Geada Rubra (Ato I)."
 		)
-		EventBus.objective_target_changed.emit(Vector2(1018.0, 588.0), true)
+		EventBus.objective_target_changed.emit(Vector2(1018.0, 668.0), true)
 	else:
 		EventBus.objective_updated.emit(
 			"Atravesse a Ponte das Brumas ao norte e investigue o Memorial do Reator."
 		)
-		EventBus.objective_target_changed.emit(Vector2(560.0, 168.0), true)
+		EventBus.objective_target_changed.emit(Vector2(576.0, 118.0), true)
 
 
 func _spawn_act1_enemy(scene: PackedScene, pos: Vector2) -> Act1EnemyBase:
