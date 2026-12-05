@@ -7,7 +7,9 @@ const PROLOGUE_SCENE: String = "res://src/world/prologue/vigilia_norte_level.tsc
 const ACT1_SCENE: String = "res://src/world/geada_rubra_level.tscn"
 const GAME_OVER_SCENE: String = "res://src/ui/game_over.tscn"
 const EPILOGUE_SCENE: String = "res://src/ui/epilogue_screen.tscn"
+const DEMO_END_SCENE: String = "res://src/ui/demo_end_screen.tscn"
 const BOSS_RUSH_SCENE: String = "res://src/world/side/boss_rush_level.tscn"
+const VERTICAL_SLICE_MODE: bool = true
 const CRT_SHADER_PATH: String = "res://src/shaders/crt.gdshader"
 const TRANSITION_SHADER_PATH: String = "res://src/shaders/pixelate_transition.gdshader"
 
@@ -225,6 +227,12 @@ func unlock_region(region_id: String) -> void:
 
 func is_region_unlocked(region_id: String) -> bool:
 	return unlocked_regions.has(region_id)
+
+
+func is_region_visible_in_slice(region_id: String) -> bool:
+	if not VERTICAL_SLICE_MODE:
+		return true
+	return region_id == "vigilia_norte" or region_id == "geada_rubra"
 
 
 func travel_to_region(region_id: String) -> void:

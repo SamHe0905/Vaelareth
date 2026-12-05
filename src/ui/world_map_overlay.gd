@@ -74,7 +74,11 @@ func _build_ui() -> void:
 	add_child(top_bar)
 
 	var hdr: Label = Label.new()
-	hdr.text = "ATLAS CONTINENTAL DE VAELARETH — REDE DE PORTAIS WARP"
+	hdr.text = (
+		"ATLAS DE VAELARETH — DEMO (PROLOGO & ATO I)"
+		if GameManager.VERTICAL_SLICE_MODE
+		else "ATLAS CONTINENTAL DE VAELARETH — REDE DE PORTAIS WARP"
+	)
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiStyleHelper.style_label(hdr, 7, UiStyleHelper.COL_GOLD, true)
 	top_bar.add_child(hdr)
@@ -145,11 +149,24 @@ func _build_ui() -> void:
 	btn_v.add_child(_close_btn)
 
 
+func get_visible_region_ids() -> Array[String]:
+	var out: Array[String] = []
+	for i: int in range(_pin_buttons.size()):
+		if _pin_buttons[i].visible:
+			out.append(_region_ids[i])
+	return out
+
+
 func _refresh_pins() -> void:
 	var focusables: Array[Control] = []
 	for i: int in range(_pin_buttons.size()):
 		var btn: Button = _pin_buttons[i]
 		var r_id: String = _region_ids[i]
+		if not GameManager.is_region_visible_in_slice(r_id):
+			btn.visible = false
+			btn.disabled = true
+			continue
+		btn.visible = true
 		var reg: Dictionary = CampaignRegistry.get_region(r_id)
 		var unlocked: bool = GameManager.is_region_unlocked(r_id)
 		var done_flag: String = str(reg.get("done_flag", ""))

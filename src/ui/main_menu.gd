@@ -86,7 +86,11 @@ func _build_ui() -> void:
 	add_child(_logo_rect)
 
 	var subtitle: Label = Label.new()
-	subtitle.text = "VESTIGIO DO TERCEIRO DESPERTAR"
+	subtitle.text = (
+		"DEMO VERTICAL SLICE — PROLOGO & ATO I"
+		if GameManager.VERTICAL_SLICE_MODE
+		else "VESTIGIO DO TERCEIRO DESPERTAR"
+	)
 	subtitle.position = Vector2(22.0, 106.0)
 	UiStyleHelper.style_label(subtitle, 7, Color(0.68, 0.94, 1.0, 1.0), true)
 	subtitle.add_theme_color_override(&"font_outline_color", Color(0.04, 0.06, 0.14, 1.0))
@@ -100,9 +104,13 @@ func _build_ui() -> void:
 	cmd_vbox.add_theme_constant_override(&"separation", 3)
 	add_child(cmd_vbox)
 
-	_new_game_btn = _make_cmd("NOVO JOGO — PROLOGO", _on_new_game_pressed)
+	var start_lbl: String = (
+		"INICIAR DEMO — PROLOGO" if GameManager.VERTICAL_SLICE_MODE else "NOVO JOGO — PROLOGO"
+	)
+	_new_game_btn = _make_cmd(start_lbl, _on_new_game_pressed)
 	_continue_btn = _make_cmd("CARREGAR (3 SLOTS)", _on_continue_pressed)
 	_boss_rush_btn = _make_cmd("ARENA BOSS RUSH", _on_boss_rush_pressed)
+	_boss_rush_btn.visible = not GameManager.VERTICAL_SLICE_MODE
 	_style_btn = _make_cmd("ESTILO: ESPADACHIM", _on_cycle_style_pressed)
 	_options_btn = _make_cmd("OPCOES", _on_options_pressed)
 	_quit_btn = _make_cmd("SAIR", _on_quit_pressed)
@@ -219,14 +227,12 @@ func _refresh_buttons() -> void:
 		SaveManager.has_slot(0) or SaveManager.has_slot(1) or SaveManager.has_slot(2)
 	)
 	_continue_btn.disabled = not has_any
-	var list: Array[Control] = [
-		_new_game_btn,
-		_continue_btn,
-		_boss_rush_btn,
-		_style_btn,
-		_options_btn,
-		_quit_btn,
-	]
+	var list: Array[Control] = [_new_game_btn, _continue_btn]
+	if not GameManager.VERTICAL_SLICE_MODE:
+		list.append(_boss_rush_btn)
+	list.append(_style_btn)
+	list.append(_options_btn)
+	list.append(_quit_btn)
 	_focus_guard.bind_vertical_cycle(list)
 
 

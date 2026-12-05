@@ -381,3 +381,63 @@ static func run_phase5(host: Node, expect_cb: Callable) -> void:
 	expect_cb.call(
 		poise_ok, "Fase 5: Kravok-Veyr possui barra de Poise com Stagger e +50% dano recebido"
 	)
+
+
+static func run_phase6(host: Node, expect_cb: Callable) -> void:
+	# 1) DemoEndScreen instancia limpa e formata tempo de jogo + resumo da demo
+	GameManager.reset_run("espadachim_arcano")
+	GameManager.progression.playtime_sec = 125.0
+	GameManager.dragon_repelled = true
+	var end_pk: PackedScene = load(GameManager.DEMO_END_SCENE) as PackedScene
+	var end_sc: DemoEndScreen = end_pk.instantiate() as DemoEndScreen if end_pk != null else null
+	var end_ok: bool = false
+	if end_sc != null:
+		host.add_child(end_sc)
+		end_ok = (
+			DemoEndScreen.format_playtime(125.0) == "02:05"
+			and DemoEndScreen.format_playtime(3665.0) == "01:01:05"
+			and end_sc.summary_label != null
+			and end_sc.summary_label.text.contains("02:05")
+			and end_sc.summary_label.text.contains("Kravok-Veyr")
+		)
+		host.remove_child(end_sc)
+		end_sc.free()
+	AudioManager.stop_all()
+	expect_cb.call(
+		end_ok, "Fase 6: DemoEndScreen exibe tempo de jogo formatado e resumo da demo"
+	)
+
+	# 2) VERTICAL_SLICE_MODE oculta Atos II-V no WorldMapOverlay e oculta Boss Rush no Menu
+	var wm_pk: PackedScene = load("res://src/ui/world_map_overlay.tscn") as PackedScene
+	var wm: WorldMapOverlay = wm_pk.instantiate() as WorldMapOverlay if wm_pk != null else null
+	var mm_pk: PackedScene = load("res://src/ui/main_menu.tscn") as PackedScene
+	var mm: CanvasLayer = mm_pk.instantiate() as CanvasLayer if mm_pk != null else null
+	var gate_ok: bool = false
+	if wm != null and mm != null:
+		host.add_child(wm)
+		host.add_child(mm)
+		wm.open_map()
+		var vis_regs: Array[String] = wm.get_visible_region_ids()
+		wm.close_map()
+		var boss_btn_hidden: bool = true
+		for ch: Node in mm.find_children("*", "Button", true, false):
+			var b: Button = ch as Button
+			if b != null and b.text.contains("BOSS RUSH") and b.visible:
+				boss_btn_hidden = false
+		gate_ok = (
+			GameManager.VERTICAL_SLICE_MODE
+			and vis_regs.size() == 2
+			and vis_regs.has("vigilia_norte")
+			and vis_regs.has("geada_rubra")
+			and boss_btn_hidden
+		)
+		host.remove_child(mm)
+		mm.free()
+		host.remove_child(wm)
+		wm.free()
+	GameManager.reset_run("espadachim_arcano")
+	AudioManager.stop_all()
+	expect_cb.call(
+		gate_ok,
+		"Fase 6: Vertical Slice oculta Atos II-V no Mapa-Mundi e Boss Rush no Menu sem apagar codigo"
+	)

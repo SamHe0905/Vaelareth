@@ -256,12 +256,13 @@ func _spawn_entities() -> void:
 	doran.interacted.connect(_on_doran_interacted)
 	_ysort.add_child(doran)
 
-	var crypt_door: ZoneDoorway = DOOR_SCENE.instantiate() as ZoneDoorway
-	crypt_door.target_region_id = "cripta_glacial"
-	crypt_door.prompt_text = "[E] Cripta Glacial"
-	crypt_door.accent_color = Color(0.45, 0.94, 1.0, 1.0)
-	crypt_door.position = Vector2(674.0, 464.0)
-	_ysort.add_child(crypt_door)
+	if not GameManager.VERTICAL_SLICE_MODE:
+		var crypt_door: ZoneDoorway = DOOR_SCENE.instantiate() as ZoneDoorway
+		crypt_door.target_region_id = "cripta_glacial"
+		crypt_door.prompt_text = "[E] Cripta Glacial"
+		crypt_door.accent_color = Color(0.45, 0.94, 1.0, 1.0)
+		crypt_door.position = Vector2(674.0, 464.0)
+		_ysort.add_child(crypt_door)
 
 	var merch: MerchantNpc = MERCHANT_SCENE.instantiate() as MerchantNpc
 	merch.merchant_name = "Mercador Orin"
@@ -299,7 +300,8 @@ func _spawn_entities() -> void:
 	_spawn_act1_enemy(ARCHER_SCENE, Vector2(566.0, 146.0))
 
 	if (
-		GameManager.get_flag("act1_done")
+		not GameManager.VERTICAL_SLICE_MODE
+		and GameManager.get_flag("act1_done")
 		and not GameManager.progression.defeated_elites.has("hunt_01")
 	):
 		var vorag: FrostWraith = WRAITH_SCENE.instantiate() as FrostWraith
@@ -435,9 +437,12 @@ func _on_boss_defeated(_boss_name: String) -> void:
 	if _storm_tint != null:
 		var tw: Tween = create_tween()
 		tw.tween_property(_storm_tint, "color", Color(0.97, 0.98, 1.0, 1.0), 1.2)
-	EventBus.objective_updated.emit(
-		"Kravok-Veyr repelido! Retorne ao Sabio Aldric."
+	var post_boss_obj: String = (
+		"Kravok-Veyr repelido! Fale com Sabio Aldric para concluir a Demo."
+		if GameManager.VERTICAL_SLICE_MODE
+		else "Kravok-Veyr repelido! Retorne ao Sabio Aldric."
 	)
+	EventBus.objective_updated.emit(post_boss_obj)
 	EventBus.objective_target_changed.emit(ALDRIC_POS, true)
 
 

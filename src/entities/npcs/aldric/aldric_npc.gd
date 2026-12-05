@@ -41,7 +41,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _trigger_dialogue() -> void:
 	var lines: Array[Dictionary] = []
 	if GameManager.dragon_repelled:
-		if not GameManager.get_flag("act1_done"):
+		if GameManager.VERTICAL_SLICE_MODE:
+			GameManager.set_flag("act1_done", true)
+			if not EventBus.dialogue_finished.is_connected(_open_demo_end_screen):
+				EventBus.dialogue_finished.connect(_open_demo_end_screen, CONNECT_ONE_SHOT)
+		elif not GameManager.get_flag("act1_done"):
 			GameManager.set_flag("act1_done", true)
 			GameManager.unlock_region("dunas_clamor")
 			GameManager.unlock_region("selva_lamento")
@@ -145,6 +149,10 @@ func _trigger_dialogue() -> void:
 		]
 		EventBus.objective_updated.emit("Avance para a mina ao norte e toque o Muro de Palavra.")
 	EventBus.dialogue_requested.emit(lines)
+
+
+func _open_demo_end_screen() -> void:
+	GameManager.change_scene(GameManager.DEMO_END_SCENE, GameManager.GameState.MAIN_MENU)
 
 
 func _on_body_entered(body: Node2D) -> void:
