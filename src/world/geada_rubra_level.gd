@@ -9,6 +9,12 @@ const PLAYER_SCENE: PackedScene = preload("res://src/entities/player/player.tscn
 const WRAITH_SCENE: PackedScene = preload(
 	"res://src/entities/enemies/frost_wraith/frost_wraith.tscn"
 )
+const STALKER_SCENE: PackedScene = preload(
+	"res://src/entities/enemies/act1/glacial_stalker.tscn"
+)
+const ARCHER_SCENE: PackedScene = preload("res://src/entities/enemies/act1/rime_archer.tscn")
+const GOLEM_SCENE: PackedScene = preload("res://src/entities/enemies/act1/frost_golem.tscn")
+const CHANTER_SCENE: PackedScene = preload("res://src/entities/enemies/act1/rune_chanter.tscn")
 const KRAVOK_SCENE: PackedScene = preload("res://src/entities/enemies/kravok_veyr/kravok_veyr.tscn")
 const ALDRIC_SCENE: PackedScene = preload("res://src/entities/npcs/aldric/aldric_npc.tscn")
 const CHECKPOINT_SCENE: PackedScene = preload("res://src/world/checkpoint_crystal.tscn")
@@ -41,7 +47,7 @@ var _halos: Array[Sprite2D] = []
 var _halo_time: float = 0.0
 var _boss_spawned: bool = false
 var _storm_tint: CanvasModulate
-var _gallery_wraiths: Array[FrostWraith] = []
+var _gallery_enemies: Array[Act1EnemyBase] = []
 
 
 func _ready() -> void:
@@ -281,21 +287,16 @@ func _spawn_entities() -> void:
 		el.position = ep
 		_ysort.add_child(el)
 
-	var wraith_spots: Array[Vector2] = [
-		Vector2(388.0, 292.0),
-		Vector2(246.0, 154.0),
-		Vector2(522.0, 154.0),
-		Vector2(620.0, 368.0),
-	]
-	for idx_w: int in range(wraith_spots.size()):
-		var w: FrostWraith = WRAITH_SCENE.instantiate() as FrostWraith
-		w.position = wraith_spots[idx_w]
-		if idx_w == 1:
-			w.configure_archetype(FrostWraith.Archetype.RANGED_CASTER, 42, 30)
-		elif idx_w == 2:
-			w.configure_archetype(FrostWraith.Archetype.BLINK_ASSASSIN, 44, 32)
-		_ysort.add_child(w)
-		_gallery_wraiths.append(w)
+	# Encontros taticos do Ato I (Geada Rubra):
+	# 1) Passagem da estrada nevada: Espreitador + Arqueiro cobrindo o corredor
+	_spawn_act1_enemy(STALKER_SCENE, Vector2(388.0, 290.0))
+	_spawn_act1_enemy(ARCHER_SCENE, Vector2(396.0, 224.0))
+	# 2) Flanco Oeste da Mina: Golem Tanque + Cantora de Runas (suporte)
+	_spawn_act1_enemy(GOLEM_SCENE, Vector2(246.0, 152.0))
+	_spawn_act1_enemy(CHANTER_SCENE, Vector2(198.0, 146.0))
+	# 3) Flanco Leste da Mina: Espreitador + Arqueiro
+	_spawn_act1_enemy(STALKER_SCENE, Vector2(522.0, 154.0))
+	_spawn_act1_enemy(ARCHER_SCENE, Vector2(566.0, 146.0))
 
 	if (
 		GameManager.get_flag("act1_done")
@@ -440,11 +441,19 @@ func _on_boss_defeated(_boss_name: String) -> void:
 	EventBus.objective_target_changed.emit(ALDRIC_POS, true)
 
 
+func _spawn_act1_enemy(scene: PackedScene, pos: Vector2) -> Act1EnemyBase:
+	var enemy: Act1EnemyBase = scene.instantiate() as Act1EnemyBase
+	enemy.position = pos
+	_ysort.add_child(enemy)
+	_gallery_enemies.append(enemy)
+	return enemy
+
+
 func _on_doran_interacted(_npc_id: String) -> void:
 	var done: bool = GameManager.get_flag("q02_done")
 	var alive: int = 0
-	for w: FrostWraith in _gallery_wraiths:
-		if is_instance_valid(w) and not w.health_component.is_dead:
+	for enemy: Act1EnemyBase in _gallery_enemies:
+		if is_instance_valid(enemy) and not enemy.health_component.is_dead:
 			alive += 1
 	if not done:
 		GameManager.progression.start_quest("q02")

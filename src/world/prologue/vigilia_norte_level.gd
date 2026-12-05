@@ -11,11 +11,15 @@ const LYRA_TEX: Texture2D = preload("res://src/assets/sprites/lyra_sprite.png")
 const VAREK_TEX: Texture2D = preload("res://src/assets/sprites/varek_sprite.png")
 const SHRINE_TEX: Texture2D = preload("res://src/assets/sprites/syllable_shrine_sprite.png")
 const PORTAL_TEX: Texture2D = preload("res://src/assets/sprites/warp_portal_sprite.png")
-const WRAITH_TEX: Texture2D = preload("res://src/assets/sprites/frost_wraith_sprite.png")
-const AUTOMATON_TEX: Texture2D = preload("res://src/assets/sprites/desert_automaton_sprite.png")
+const STALKER_SCENE: PackedScene = preload(
+	"res://src/entities/enemies/act1/glacial_stalker.tscn"
+)
+const ARCHER_SCENE: PackedScene = preload("res://src/entities/enemies/act1/rime_archer.tscn")
+const GOLEM_SCENE: PackedScene = preload("res://src/entities/enemies/act1/frost_golem.tscn")
+const CHANTER_SCENE: PackedScene = preload("res://src/entities/enemies/act1/rune_chanter.tscn")
 const SFX_WARP: AudioStream = preload("res://src/assets/sfx/sfx_warp.wav")
 
-var _crater_guards: Array[FrostWraith] = []
+var _crater_guards: Array[Act1EnemyBase] = []
 var _opening_played: bool = false
 
 
@@ -114,34 +118,21 @@ func _spawn_region_content() -> void:
 		_on_npc_interacted
 	)
 
-	# Sparring Automaton + Bridge Sentry + Crater Breach Guardians
-	_spawn_archetype_enemy(
-		Vector2(908.0, 568.0), AUTOMATON_TEX, 42, 6, 46.0, FrostWraith.Archetype.CHASER
-	)
-	var g1: FrostWraith = _spawn_archetype_enemy(
-		Vector2(474.0, 224.0), WRAITH_TEX, 46, 10, 56.0, FrostWraith.Archetype.CHASER
-	)
-	var g2: FrostWraith = _spawn_archetype_enemy(
-		Vector2(646.0, 224.0),
-		WRAITH_TEX,
-		46,
-		10,
-		54.0,
-		FrostWraith.Archetype.RANGED_CASTER,
-		"",
-		Color(1.0, 0.72, 0.62, 1.0)
-	)
-	var g3: FrostWraith = _spawn_archetype_enemy(
-		Vector2(560.0, 212.0),
-		WRAITH_TEX,
-		76,
-		12,
-		58.0,
-		FrostWraith.Archetype.HEAVY_SLAMMER,
-		"",
-		Color(1.0, 0.56, 0.52, 1.0)
-	)
-	_crater_guards = [g1, g2, g3]
+	# Encontros taticos do Prologo:
+	# 1) Patio Leste: 1 Espreitador Glacial (ensina combo, telegraph e Parry)
+	var sparring: Act1EnemyBase = _spawn_act1_enemy(STALKER_SCENE, Vector2(908.0, 568.0))
+	sparring.max_hp_value = 46
+	sparring.attack_damage = 9
+
+	# 2) Ponte Norte: 1 Espreitador + 1 Arqueiro de Geada (ensina aproximacao e reflexo)
+	_spawn_act1_enemy(STALKER_SCENE, Vector2(560.0, 386.0))
+	_spawn_act1_enemy(ARCHER_SCENE, Vector2(560.0, 316.0))
+
+	# 3) Cratera do Reator Norte: Trio tatico (Golem tanque + Arqueiro + Cantora de Runas)
+	var g_golem: Act1EnemyBase = _spawn_act1_enemy(GOLEM_SCENE, Vector2(560.0, 220.0))
+	var g_archer: Act1EnemyBase = _spawn_act1_enemy(ARCHER_SCENE, Vector2(468.0, 224.0))
+	var g_chanter: Act1EnemyBase = _spawn_act1_enemy(CHANTER_SCENE, Vector2(652.0, 224.0))
+	_crater_guards = [g_golem, g_archer, g_chanter]
 
 	_spawn_lore_tablet("codex_02", Vector2(168.0, 646.0))
 	_spawn_lore_tablet("codex_03", Vector2(730.0, 248.0))
@@ -207,9 +198,16 @@ func _refresh_objective() -> void:
 		EventBus.objective_target_changed.emit(Vector2(560.0, 168.0), true)
 
 
+func _spawn_act1_enemy(scene: PackedScene, pos: Vector2) -> Act1EnemyBase:
+	var enemy: Act1EnemyBase = scene.instantiate() as Act1EnemyBase
+	enemy.position = pos
+	_ysort.add_child(enemy)
+	return enemy
+
+
 func _alive_crater_guards() -> int:
 	var c: int = 0
-	for g: FrostWraith in _crater_guards:
+	for g: Act1EnemyBase in _crater_guards:
 		if is_instance_valid(g) and not g.health_component.is_dead:
 			c += 1
 	return c

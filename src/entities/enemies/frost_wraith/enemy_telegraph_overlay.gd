@@ -6,6 +6,8 @@ var is_aoe: bool = false
 var aim_dir: Vector2 = Vector2.DOWN
 var progress: float = 0.0
 var is_staggered: bool = false
+var aoe_radius: float = 34.0
+var custom_color: Color = Color(1.0, 0.24, 0.32, 1.0)
 
 var _time: float = 0.0
 
@@ -20,11 +22,19 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-func set_telegraph(dir: Vector2, prog: float, aoe: bool) -> void:
+func set_telegraph(
+	dir: Vector2,
+	prog: float,
+	aoe: bool,
+	radius: float = 34.0,
+	tint: Color = Color(1.0, 0.24, 0.32, 1.0)
+) -> void:
 	active = true
 	aim_dir = dir.normalized() if dir.length_squared() > 0.001 else Vector2.DOWN
 	progress = clampf(prog, 0.0, 1.0)
 	is_aoe = aoe
+	aoe_radius = radius
+	custom_color = tint
 	queue_redraw()
 
 
@@ -52,14 +62,16 @@ func _draw() -> void:
 	if not active:
 		return
 
-	var col: Color = Color(1.0, 0.24, 0.32, 0.45 + 0.40 * progress)
+	var col: Color = Color(
+		custom_color.r, custom_color.g, custom_color.b, 0.45 + 0.42 * progress
+	)
+	var fill_col: Color = Color(custom_color.r, custom_color.g, custom_color.b, 0.24)
 	var bright: Color = Color(1.0, 0.86, 0.38, 0.95)
 	if is_aoe:
-		var max_r: float = 34.0
-		draw_arc(Vector2.ZERO, max_r, 0.0, TAU, 24, col, 1.5)
-		draw_circle(Vector2.ZERO, max_r * progress, Color(1.0, 0.22, 0.28, 0.24))
+		draw_arc(Vector2.ZERO, aoe_radius, 0.0, TAU, 28, col, 1.8)
+		draw_circle(Vector2.ZERO, aoe_radius * progress, fill_col)
 	else:
-		var reach: float = 28.0 + 10.0 * progress
+		var reach: float = 28.0 + 12.0 * progress
 		var tip: Vector2 = aim_dir * reach
 		draw_line(Vector2(0.0, -6.0), tip + Vector2(0.0, -6.0), col, 3.0)
 		var perp: Vector2 = Vector2(-aim_dir.y, aim_dir.x) * 5.0

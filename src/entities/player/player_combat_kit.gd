@@ -82,7 +82,12 @@ func resolve_attack_direction(player: Player) -> Vector2:
 	var best_dir: Vector2 = fallback
 	var best_score: float = 9999.0
 	for child: Node in parent.get_children():
-		if not (child is FrostWraith or child is CampaignBoss or child is KravokVeyr):
+		if not (
+			child is FrostWraith
+			or child is Act1EnemyBase
+			or child is CampaignBoss
+			or child is KravokVeyr
+		):
 			continue
 		var hc: HealthComponent = child.get_node_or_null("HealthComponent") as HealthComponent
 		if hc == null or hc.is_dead:
@@ -158,6 +163,9 @@ func _execute_parry(player: Player, incoming_hitbox: HitboxComponent) -> bool:
 	elif owner_node is FrostWraith:
 		var wraith: FrostWraith = owner_node as FrostWraith
 		wraith.apply_stagger(1.8)
+	elif owner_node is Act1EnemyBase:
+		var act1_enemy: Act1EnemyBase = owner_node as Act1EnemyBase
+		act1_enemy.apply_stagger(1.9)
 	elif owner_node != null and owner_node.get_parent() is CampaignBoss:
 		var boss: CampaignBoss = owner_node.get_parent() as CampaignBoss
 		boss.add_poise_damage(100.0)

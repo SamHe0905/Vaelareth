@@ -213,3 +213,107 @@ static func run_phase3(host: Node, expect_cb: Callable) -> void:
 	expect_cb.call(
 		poly_ok, "Fase 3: Geada Rubra usa CollisionPolygon2D fieis e escala coerente com casas"
 	)
+
+
+static func run_phase4(host: Node, expect_cb: Callable) -> void:
+	var prev_state: GameManager.GameState = GameManager.current_state
+	GameManager.current_state = GameManager.GameState.PLAYING
+	var p_pk: PackedScene = load(PLAYER_PATH) as PackedScene
+	var pl: Player = p_pk.instantiate() as Player
+	pl.add_to_group(&"player")
+	pl.global_position = Vector2(200.0, 200.0)
+	host.add_child(pl)
+
+	# 1) GlacialStalker: Patrol -> Rush -> Slash (telegraph + lunge) + Parry Stagger
+	var st_pk: PackedScene = (
+		load("res://src/entities/enemies/act1/glacial_stalker.tscn") as PackedScene
+	)
+	var stalker: GlacialStalker = st_pk.instantiate() as GlacialStalker
+	stalker.global_position = Vector2(232.0, 200.0)
+	host.add_child(stalker)
+	stalker.state_machine.current_state.physics_update(0.05)
+	var rushed: bool = stalker.state_machine.current_state.name == "Rush"
+	stalker.state_machine.current_state.physics_update(0.30)
+	stalker.state_machine.current_state.physics_update(0.05)
+	var slashed: bool = stalker.state_machine.current_state.name == "Slash"
+	stalker.state_machine.current_state.physics_update(0.15)
+	var tele_on: bool = stalker.telegraph_overlay != null and stalker.telegraph_overlay.active
+	pl.combat_kit.try_start_parry(pl)
+	var parried: bool = pl.combat_kit.intercept_hit(pl, stalker.hitbox)
+	var stalker_ok: bool = rushed and slashed and tele_on and parried and stalker.stagger_timer > 1.0
+	host.remove_child(stalker)
+	stalker.free()
+	expect_cb.call(
+		stalker_ok, "Fase 4: GlacialStalker avanca, telegrafa corte e sofre Stagger no Parry"
+	)
+
+	# 2) RimeArcher: recua (Retreat) de perto e mira/dispara (AimShoot) em media distancia
+	var ar_pk: PackedScene = load("res://src/entities/enemies/act1/rime_archer.tscn") as PackedScene
+	var archer: RimeArcher = ar_pk.instantiate() as RimeArcher
+	archer.global_position = Vector2(250.0, 200.0)
+	host.add_child(archer)
+	archer.state_machine.current_state.physics_update(0.05)
+	archer.state_machine.current_state.physics_update(0.05)
+	var retreated: bool = archer.state_machine.current_state.name == "Retreat"
+	archer.global_position = Vector2(335.0, 200.0)
+	archer.state_machine.transition_to(&"Kite")
+	archer.state_machine.current_state.physics_update(0.50)
+	archer.state_machine.current_state.physics_update(0.05)
+	var aimed: bool = archer.state_machine.current_state.name == "AimShoot"
+	var archer_ok: bool = retreated and aimed
+	host.remove_child(archer)
+	archer.free()
+	expect_cb.call(
+		archer_ok, "Fase 4: RimeArcher foge quando jogador aproxima e dispara em media distancia"
+	)
+
+	# 3) FrostGolem: Slam AoE -> PunishWindow com is_punishable e +40% dano recebido
+	var go_pk: PackedScene = load("res://src/entities/enemies/act1/frost_golem.tscn") as PackedScene
+	var golem: FrostGolem = go_pk.instantiate() as FrostGolem
+	golem.global_position = Vector2(236.0, 200.0)
+	host.add_child(golem)
+	golem.state_machine.transition_to(&"Slam")
+	golem.state_machine.current_state.physics_update(0.30)
+	var golem_aoe: bool = (
+		golem.telegraph_overlay != null
+		and golem.telegraph_overlay.active
+		and golem.telegraph_overlay.is_aoe
+	)
+	golem.state_machine.current_state.physics_update(0.40)
+	var in_punish: bool = (
+		golem.state_machine.current_state.name == "PunishWindow" and golem.is_punishable
+	)
+	var hp_before: int = golem.health_component.current_hp
+	golem.health_component.take_damage(20, Vector2.ZERO)
+	var taken: int = hp_before - golem.health_component.current_hp
+	var golem_ok: bool = golem_aoe and in_punish and taken >= 27
+	host.remove_child(golem)
+	golem.free()
+	expect_cb.call(
+		golem_ok, "Fase 4: FrostGolem telegrafa golpe AoE e abre janela de punicao (+40% dano)"
+	)
+
+	# 4) RuneChanter: entra em ChantBuff e fortalece aliado proximo (buff_timer > 0)
+	var ch_pk: PackedScene = load("res://src/entities/enemies/act1/rune_chanter.tscn") as PackedScene
+	var chanter: RuneChanter = ch_pk.instantiate() as RuneChanter
+	var ally: GlacialStalker = st_pk.instantiate() as GlacialStalker
+	chanter.global_position = Vector2(325.0, 200.0)
+	ally.global_position = Vector2(290.0, 200.0)
+	host.add_child(ally)
+	host.add_child(chanter)
+	chanter.state_machine.current_state.physics_update(0.70)
+	chanter.state_machine.current_state.physics_update(0.05)
+	var chanting: bool = chanter.state_machine.current_state.name == "ChantBuff"
+	chanter.state_machine.current_state.physics_update(0.60)
+	var chanter_ok: bool = chanting and ally.buff_timer > 4.0
+	host.remove_child(chanter)
+	chanter.free()
+	host.remove_child(ally)
+	ally.free()
+	host.remove_child(pl)
+	pl.free()
+	GameManager.current_state = prev_state
+	AudioManager.stop_all()
+	expect_cb.call(
+		chanter_ok, "Fase 4: RuneChanter canaliza ChantBuff e fortalece aliados proximos"
+	)

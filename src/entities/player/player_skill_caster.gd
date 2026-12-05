@@ -219,6 +219,11 @@ func _find_nearest_enemy(player: Player, max_dist: float) -> Node2D:
 			if d < best_d:
 				best_d = d
 				best = node as Node2D
+		elif node is Act1EnemyBase and not (node as Act1EnemyBase).health_component.is_dead:
+			var da: float = (node as Node2D).global_position.distance_to(player.global_position)
+			if da < best_d:
+				best_d = da
+				best = node as Node2D
 		elif node is CampaignBoss or node is KravokVeyr:
 			var d2: float = (node as Node2D).global_position.distance_to(player.global_position)
 			if d2 < best_d:
@@ -256,6 +261,20 @@ func _damage_enemies_in_radius(
 					w.apply_mark(4.0)
 				if slow_pct > 0.0:
 					w.apply_slow(slow_pct, slow_dur)
+		elif node is Act1EnemyBase:
+			var a1: Act1EnemyBase = node as Act1EnemyBase
+			var in_a1: bool = a1.global_position.distance_to(center) <= radius
+			if not a1.health_component.is_dead and in_a1:
+				var a1_dmg: int = dmg
+				if detonate_mark and a1.is_marked():
+					a1_dmg = int(roundf(float(dmg) * 1.45))
+				var kb_a1: Vector2 = (a1.global_position - player.global_position).normalized() * 145.0
+				if a1.receive_skill_damage(a1_dmg, kb_a1):
+					hit_count += 1
+				if apply_mark:
+					a1.apply_mark(4.0)
+				if slow_pct > 0.0:
+					a1.apply_slow(slow_pct, slow_dur)
 		elif node is CampaignBoss:
 			var cb: CampaignBoss = node as CampaignBoss
 			var in_b: bool = cb.global_position.distance_to(center) <= radius + 22.0

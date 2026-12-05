@@ -83,7 +83,12 @@ func _scan_world() -> void:
 			var mapped: Vector2 = _to_mini(n2d.global_position)
 			if child.is_in_group(&"player"):
 				_player_dot = mapped
-			elif child is FrostWraith or child is CampaignBoss or child is KravokVeyr:
+			elif (
+				child is FrostWraith
+				or child is Act1EnemyBase
+				or child is CampaignBoss
+				or child is KravokVeyr
+			):
 				_enemy_dots.append(mapped)
 			elif child is ZoneDoorway or child is WarpPortal:
 				_door_dots.append(mapped)

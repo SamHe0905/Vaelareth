@@ -1,6 +1,6 @@
 extends Node
 
-const EXPECTED_CHECKS: int = 64
+const EXPECTED_CHECKS: int = 68
 const PLAYER_TEST_PATH: String = "res://src/entities/player/player.tscn"
 const HUD_TEST_PATH: String = "res://src/ui/hud.tscn"
 const BOSS_TEST_PATH: String = "res://src/entities/enemies/campaign_boss.tscn"
@@ -31,6 +31,7 @@ func _ready() -> void:
 	SliceTests.run_phase1(self, _expect)
 	SliceTests.run_phase2(self, _expect)
 	SliceTests.run_phase3(self, _expect)
+	SliceTests.run_phase4(self, _expect)
 
 	var total: int = _passed + _failed
 	print("TEST_SUITE_SUMMARY passed=%d failed=%d total=%d" % [_passed, _failed, total])
